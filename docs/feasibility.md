@@ -30,12 +30,12 @@ Secondary question (pending decision "Sysmon path to OpenObserve"): what does th
 
 ### Conditions recorded at run time
 
-- Date and start time:
-- Host: available RAM at start, other applications running:
-- `lab/versions.yml` commit:
-- `eval/feasibility/check3/params.env` commit:
-- OpenObserve memory cap, if any (it distorts the result, §14.1):
-- Victim VM settings, if different from Setup:
+- Date and start time: `2026-12-01` (`check3-run4`). Host sampler started `06:39:57Z`; load window `06:45:52Z` to `07:01:18Z` (`activity.sh` `06:45:52.683Z`–`07:00:42.810Z`, `ssh-fail.sh` `06:46:17.018Z`–`07:01:17.498Z`). Prior runs 1–3 were aborted before collecting valid load data (run 1: `sysstat` missing on stack; run 2: copy-paste line wrap broke `/tmp/run-markers2.sh`; run 3: Compose containers were stopped after VM reboot).
+- Host: `3,116 MB` available RAM at sampler start (WSL2 shut down; browser, chat, and music apps closed). Open apps: 6 terminal windows (5 SSH sessions to VMs, 1 CLI) and VirtualBox Manager GUI running the two VMs.
+- `lab/versions.yml` commit: `9e1588e`
+- `eval/feasibility/check3/params.env` commit: `316b91f`
+- OpenObserve memory cap, if any (it distorts the result, §14.1): none
+- Victim VM settings, if different from Setup: fresh Ubuntu 24.04.4 server ISO install (`straxiom-victim-linux-1`, 2048 MB, 2 vCPUs, 25 GB dynamic VDI, clipboard and drag-and-drop disabled) instead of a snapshot clone; same kernel (`6.8.0-147-generic`), Sysmon 1.5.3, Wazuh agent 4.14.10, and Chrony client (< 1 ms offset).
 
 ### Procedure
 
@@ -95,12 +95,12 @@ Secondary question (pending decision "Sysmon path to OpenObserve"): what does th
 
 ### Definition of done
 
-- Every TODO above filled before the load run.
-- All metrics recorded with their conditions.
-- A one-line verdict: pass, swap/OOM, or tripwire.
-- A decision-log row for the final stack size (updates D-009).
-- A stack VM snapshot taken after the run.
-- The `marker-0` dry run arrived in `wazuh_alerts` before the load run (verified 2026-11-26: `rule_id = "5710"`, `data_srcuser = "marker-0"`, `"total": 1`).
+- [x] Every TODO above filled before the load run (`316b91f`).
+- [x] All metrics recorded with their conditions (`check3-run4`, 2026-12-01).
+- [x] A one-line verdict: pass, swap/OOM, or tripwire.
+- [x] A decision-log row for the final stack size (D-034, updates D-009).
+- [ ] A stack VM snapshot taken after the run (`stack-post-check3`).
+- [x] The `marker-0` dry run arrived in `wazuh_alerts` before the load run (verified 2026-11-26: `rule_id = "5710"`, `data_srcuser = "marker-0"`, `"total": 1`).
 
 ### Notes
 
@@ -114,4 +114,27 @@ Secondary question (pending decision "Sysmon path to OpenObserve"): what does th
 
 ### Results
 
-(Empty until the run.)
+**Verdict:** PASS — Sizing holds (stack 4608 MB / 3 vCPUs, victim 2048 MB / 2 vCPUs on Hyper-V NEM). Zero guest swap, zero OOM kills, zero disk tripwires, and sub-2-second ingest latency (D-034).
+
+#### Load and marker summary (`check3-run4`, 2026-12-01)
+
+- `eval/feasibility/check3/ssh-fail.sh`: 665 / 665 failed SSH attempts (`exit 255`), `900.479 s` elapsed, actual rate `0.738` attempts/s (`06:46:17.018Z` to `07:01:17.498Z`).
+- `eval/feasibility/check3/activity.sh`: 90 / 90 iterations completed, `0` curl non-zero exits, `0` local command failures, `890 s` elapsed (`06:45:52.683Z` to `07:00:42.810Z`).
+- `eval/feasibility/check3/markers.sh`: 5 / 5 markers found in `wazuh_alerts` (`not_found=0`). Individual upper-bound latencies: `marker-1` `1928 ms`, `marker-2` `493 ms`, `marker-3` `426 ms`, `marker-4` `423 ms`, `marker-5` `359 ms`. **Median `426 ms`**, **max `1,928 ms`** (tripwire `LATENCY_MAX_S = 20 s` not triggered).
+
+#### Metrics measured
+
+| Metric | Measured (`check3-run4`) | Threshold / Tripwire | Outcome |
+| --- | --- | --- | --- |
+| Host RAM (`eval/feasibility/check3/check3-run4-host.csv`, 185 load samples; 264 total) | Min `3,174 MB`, max `3,559 MB` during load (`2,990 MB` min across full 22 min) | > `HOST_MIN_AVAILABLE_MB` (`1500 MB`) | Pass |
+| Host pagefile (`eval/feasibility/check3/check3-run4-host.csv`) | `\Paging File(_Total)\% Usage`: `3.86%` to `3.964%` (`+0.104` pp rise during load; `+0.089` pp full 22 min); `\Memory\Pages Input/sec`: median `8/s` (single transient spike `45,506.05/s`) | ≤ `2.0` pp rise & median ≤ `20/s` | Pass |
+| Guest swap (`vmstat -t 5`) | Stack: `0` non-zero `si`/`so` samples during load; Victim: `0` non-zero `si`/`so` samples | ≤ `SWAP_MAX_NONZERO_SAMPLES` (`1`) per guest | Pass |
+| Guest RAM (`free -m` at `T0 + 10 min`) | Stack: `958 MB` used, `3,455 MB` available, `0` swap (`4,413 MB` total); Victim: `530–532 MB` used, `1,435–1,437 MB` available, `0` swap (`1,967 MB` total) | — | Recorded |
+| Per-container memory and CPU (`docker stats --no-stream` at `T0 + 10 min`) | `straxiom-openobserve-1`: `393.5 MiB` (`1.10%` CPU); `straxiom-wazuh-1`: `320.8 MiB` (`1.07%` CPU); `straxiom-vector-1`: `102.7 MiB` (`1.29%` CPU); `straxiom-postgres-1`: `46.81 MiB` (`0.00%` CPU) | — | ~864 MiB total |
+| Disk `sda` (`iostat -xt 5`, 514 samples) | Max `w_await` `17.50 ms`, max `r_await` `11.00 ms`, max `%util` `17.88%`, longest `w_await > 50 ms` run `0` | Tripwire: `3` consecutive `w_await > 50 ms` | Pass |
+| OOM kills (`journalctl -k -b`) | Stack: `0`; Victim: `0` | `0` | Pass |
+
+#### Secondary question: Sysmon path to OpenObserve
+
+- Victim `journalctl -t sysmon` (`06:45:52Z` to `07:01:18Z`): **2,171** total events (`EventID 1`: `1,323`; `EventID 3`: `758`; `EventID 11`: `90`, matching the 90 `activity.sh` iterations). This also closes the open Sysmon Event 3 verification (D-016).
+- OpenObserve `wazuh_alerts` sink (`SELECT count(*) FROM "wazuh_alerts" WHERE str_match(full_log, 'Sysmon') OR str_match(location, 'sysmon')`): **0** Sysmon events out of `681` alerts scanned — confirming the pre-registered hypothesis that Wazuh 4.14.10's stock ruleset drops Sysmon-for-Linux events before `alerts.json` (feeds Decision B in Phase 2).

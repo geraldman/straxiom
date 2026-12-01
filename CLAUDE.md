@@ -87,12 +87,12 @@ The committed decision log overrides the brief where they disagree, because the 
 Update this block at the end of every session.
 
 ```
-Week: 2, day 12 of 28 (week 1 began 2026-11-04). Behind plan: no week 1 exit criterion from brief §13.1 is met yet
-Phase: Check 3 (B1). The stack VM runs Postgres, Vector, OpenObserve and the Wazuh manager (D-030, D-031). No victim VM exists. Vector ships only /testdata, not Wazuh alerts.json, so the wazuh_alerts stream does not exist. The load run has not happened
-Last completed (2026-11-15): D-032 (SSH-login ingest markers) written but uncommitted; load scripts activity.sh and ssh-fail.sh written but untracked; host and repo audit; master todo list written to brief/RUNBOOK.md (local only). Earlier: stack-side marker test passed 2026-11-11; Vector checkpoint fix verified 2026-11-12; files moved to lab/ and pipeline/ (D-021); D-027 to D-031 logged
-Blockers: no victim VM; Vector does not read alerts.json; the "pagefile flat" pass criterion has no number yet
-Open: end date and scope decision due 2026-11-17 (mentor recommendation: fixed 2026-12-30 with the stretch tier cut); engineer commits decisions.md, feasibility.md and the two scripts; fresh Check 3 time-box and the 3-hour victim-build time-box not yet accepted; clipboard, drag-and-drop and NAT port-forward 2222 on the stack VM to close; Docker engine, Compose, VirtualBox, Sysmon, agent and chrony versions in versions.yml; README is empty; Sysmon path; Ansible control location; Sysmon Events 3 and 4 tests; unlogged rows (DNS fix, storage tool parked 2026-11-13, D-011 path drift, baseline snapshots, pin all images, no hosted API so the hosted baseline and experiment E5 drop out); rename in brief
-Next: 1) wazuh-logtest with the two sample sshd lines (brief/RUNBOOK.md Task 1.8 step 0), 2) engineer commits the four pending files and sets the time-box, 3) close the host-to-guest channels, then clone and re-identify the victim (RUNBOOK Tasks 0.3 and 1.2 to 1.6)
+Date: 2026-12-01 (target end date extended to 2027-01-06 per D-033; ~30 working days remain at 6 days/week)
+Phase: Phase 1 (Check 3) PASS — moving to Phase 2 (post-Check-3 decisions and hardening). Stack VM (4608 MB, 3 vCPUs, 25 GB) and Linux victim (straxiom-victim-linux-1, 2048 MB, 2 vCPUs) run isolated on host-only 192.168.100.0/24 with Chrony synced (< 1 ms offset).
+Last completed (2026-12-01): Check 3 load run (check3-run4) passed all criteria (host min RAM 3,174 MB, pagefile +0.104 pp, 0 guest swap, 0 OOMs, max w_await 17.50 ms, ingest latency median 426 ms / max 1,928 ms); Sysmon source generated 2,171 events (incl. EventID 3 verified) and OpenObserve wazuh_alerts received 0 Sysmon events; D-033 (end date/scope) and D-034 (final sizing) logged; Task 1.7 Vector alerts.json pipeline fixed and verified.
+Blockers: none for Check 3.
+Open: Decision B (Sysmon path to OpenObserve: logall_json vs Vector direct, plus Check 3b if logall_json); D-029 post-Check-3 OpenObserve ingest credential/proxy hardening; Phase 0 leftovers (write minimal README.md, complete lab/versions.yml host tools, close stack VM clipboard/DnD/port 2222 if not done, log DNS fix + clean-os-baseline + parking storage tool + no-hosted-API/E5 rows, D-011 path drift); Decisions C/E/F/G/H; Sysmon Event 4 status note.
+Next: 1) Commit Check 3 evidence (check3-run4-host.csv, markers.sh, feasibility.md, decisions.md, CLAUDE.md) and take stack-post-check3 snapshot, 2) Settle Decision B (Sysmon path to OpenObserve), 3) Implement D-029 ingest credential/proxy + Phase 0 README/versions.yml cleanup before Phase 3 (Lab as code).
 ```
 </current_status>
 
@@ -118,7 +118,7 @@ Each rule has a reason. Teach the reason when a rule comes up, because the engin
 <decision_log_rules>
 `docs/decisions.md` is append-only. Never rewrite an old row. To change a decision, add a new row that supersedes it. Columns: ID, Date (when decided), Decision (from D-021 on, include "Options considered"), Reason, Affects (brief sections), Reversible by. Propose rows in chat, and write them to the file only after the engineer agrees.
 
-The log runs to D-032, so the next free ID is D-033. The brief patches used their own numbering, which does not match the log. Use the log's IDs, never the brief's. Status of the brief's draft rows:
+The log runs to D-034, so the next free ID is D-035. The brief patches used their own numbering, which does not match the log. Use the log's IDs, never the brief's. Status of the brief's draft rows:
 
 - Already covered: v1.3 D-020 (= D-020), v1.3 D-021 (logged as D-023), v1.4 D-022 (duplicates D-019), v1.4 D-023 (declined by D-021), v1.4 D-026 (`docker` group trade-off, settled by D-027).
 - Not logged yet: v1.3 D-019 (`clean-os-baseline` snapshot), v1.4 D-024 (pin all images; followed as a hard rule but not logged), v1.4 D-025 (DNS fix record).
