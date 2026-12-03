@@ -99,7 +99,7 @@ Secondary question (pending decision "Sysmon path to OpenObserve"): what does th
 - [x] All metrics recorded with their conditions (`check3-run4`, 2026-12-01).
 - [x] A one-line verdict: pass, swap/OOM, or tripwire.
 - [x] A decision-log row for the final stack size (D-034, updates D-009).
-- [ ] A stack VM snapshot taken after the run (`stack-post-check3`).
+- [x] A stack VM snapshot taken after the run (`stack-post-check3`, UUID `afa23ff6-109e-4555-924a-8d4425cacdf3`, taken 2026-12-01).
 - [x] The `marker-0` dry run arrived in `wazuh_alerts` before the load run (verified 2026-11-26: `rule_id = "5710"`, `data_srcuser = "marker-0"`, `"total": 1`).
 
 ### Notes
@@ -138,3 +138,76 @@ Secondary question (pending decision "Sysmon path to OpenObserve"): what does th
 
 - Victim `journalctl -t sysmon` (`06:45:52Z` to `07:01:18Z`): **2,171** total events (`EventID 1`: `1,323`; `EventID 3`: `758`; `EventID 11`: `90`, matching the 90 `activity.sh` iterations). This also closes the open Sysmon Event 3 verification (D-016).
 - OpenObserve `wazuh_alerts` sink (`SELECT count(*) FROM "wazuh_alerts" WHERE str_match(full_log, 'Sysmon') OR str_match(location, 'sysmon')`): **0** Sysmon events out of `681` alerts scanned — confirming the pre-registered hypothesis that Wazuh 4.14.10's stock ruleset drops Sysmon-for-Linux events before `alerts.json` (feeds Decision B in Phase 2).
+
+## Check 3b: Wazuh logall_json (B3) disk and Sysmon delivery check
+
+Decisions: D-035 (B3 Sysmon via `archives.json`), D-034 (locked sizing), D-005 / D-003 (disk tripwire).
+
+Parameters: `eval/feasibility/check3b/params.env`. Record the commit of that file used for the run under Conditions before running.
+
+### Question
+
+With `<logall_json>yes</logall_json>` enabled on the Wazuh manager (`archives.json` -> Vector read-only mount -> OpenObserve `sysmon_raw`), does the Stack VM stay clear of disk (`w_await`), RAM/swap, and 15-minute `archives.json` disk-growth limits under the same Check 3 load, and do victim Sysmon EventIDs 1, 3, and 11 arrive in `sysmon_raw`?
+
+### Setup
+
+- Same isolated Stack (`UbuntuServer`, 4608 MB, 3 vCPUs, 25 GB) and Linux victim (`straxiom-victim-linux-1`, 2048 MB, 2 vCPUs) setup as Check 3 (D-034), with NAT detached (`--nic1=none`), `ip route get 192.168.100.1` showing `dev enp0s8`, and victim Chrony offset under `CLOCK_MAX_OFFSET_MS`.
+- `lab/wazuh/ossec.conf` updated with `<logall_json>yes</logall_json>` and `<update_check>no</update_check>` (`<logall>no</logall>` kept off so plaintext `archives.log` is not also written).
+- `pipeline/vector.yaml` updated to tail `/wazuh-logs/archives/archives.json`, filter/parse Sysmon events, and ship them to the OpenObserve `sysmon_raw` stream.
+
+### Conditions recorded at run time
+
+- Date and start time:
+- `eval/feasibility/check3b/params.env` commit:
+- `lab/wazuh/ossec.conf` and `pipeline/vector.yaml` commit:
+- Initial `/var/ossec/logs/archives/archives.json` size (bytes) and `df -h /`:
+
+### Procedure
+
+1. Confirm all 4 Compose containers are up (`docker compose ps`) and the victim Wazuh agent shows `Active`.
+2. Record initial `archives.json` size (`stat -c %s`) inside the `wazuh` container and `df -h /` on the Stack VM.
+3. Warm-up: `WARMUP_MIN` minutes.
+4. Load: `LOAD_MIN` minutes of `eval/feasibility/check3/ssh-fail.sh` (stack) and `eval/feasibility/check3/activity.sh` (victim), while recording `iostat -xt $SAMPLE_INTERVAL_S` (stack `sda`) and `vmstat -t $SAMPLE_INTERVAL_S` (stack and victim).
+5. At `T0 + 10 min`, record `free -m` and `docker stats --no-stream`. After the load window ends, record final `archives.json` size, `journalctl -k -b` OOM check, victim `journalctl -t sysmon` EventID counts, and OpenObserve `sysmon_raw` EventID counts.
+
+### Metrics
+
+| Metric | Where | Command or method | Recorded as |
+| --- | --- | --- | --- |
+| Disk | stack | `iostat -xt $SAMPLE_INTERVAL_S` during load | `w_await`, `r_await` (ms), `%util`, max consecutive `w_await > 50 ms` |
+| `archives.json` growth | stack (`wazuh` container) | `stat -c %s /var/ossec/logs/archives/archives.json` before vs. after load | delta MB over 15 min |
+| Swap activity & OOM kills | stack, victim | `vmstat -t $SAMPLE_INTERVAL_S` during load; `journalctl -k -b \| grep -i oom` | non-zero `si`/`so` sample count; OOM count |
+| Guest RAM & container stats | stack, victim | `free -m` and `docker stats --no-stream` at `T0 + 10 min` | used, available (MB); per-container MiB |
+| Sysmon delivery & EventIDs | victim to `sysmon_raw` | Victim `journalctl -t sysmon` vs. OpenObserve `sysmon_raw` count (total and per EventID 1, 3, 11) | delivery ratio and per-EventID counts |
+
+### Pass criteria
+
+- `archives.json` grows by at most `ARCHIVES_MAX_GROWTH_MB` MB during the 15-minute load window.
+- Sysmon delivery ratio (`sysmon_raw` count / victim `journalctl -t sysmon` count in the load window) is at least `SYSMON_MIN_DELIVERY_RATIO`, AND EventIDs 1, 3, and 11 are all `> 0` in `sysmon_raw`.
+- `vmstat` `si` and `so` have at most `SWAP_MAX_NONZERO_SAMPLES` non-zero samples per guest, with `0` OOM kills in either guest.
+
+### Tripwires
+
+- `iostat` `w_await` above `DISK_W_AWAIT_MAX_MS` ms for `DISK_W_AWAIT_CONSECUTIVE` consecutive samples on `sda` (same D-005 disk tripwire as Check 3), OR `archives.json` growth above `ARCHIVES_MAX_GROWTH_MB` MB in 15 minutes.
+
+### Outcomes
+
+| Outcome | Plan impact |
+| --- | --- |
+| Pass | B3 stands (D-035). Document logrotate/retention for `archives.json` and move to D-029 ingest hardening |
+| Disk or growth tripwire | Switch to B2 (Vector on victim with a locked ingest-only proxy) or tighten Sysmon filtering, and log a superseding decision row |
+| Completeness fail | Debug Vector filter/VRL transform on `archives.json` before accepting B3 |
+
+### Time-box (operating rule 10)
+
+- Budget: 2 hours from the start of B3 wiring (`ossec.conf` edit) to verdict; stop at hour 1 if Sysmon lines do not appear in `archives.json`.
+
+### Definition of done
+
+- [ ] `eval/feasibility/check3b/params.env`, `lab/wazuh/ossec.conf`, and `pipeline/vector.yaml` committed before the run.
+- [ ] All metrics and conditions recorded.
+- [ ] A one-line verdict (Pass, Disk/growth tripwire, or Completeness fail) recorded under Results.
+
+### Results
+
+_Pending run._

@@ -87,12 +87,12 @@ The committed decision log overrides the brief where they disagree, because the 
 Update this block at the end of every session.
 
 ```
-Date: 2026-12-01 (target end date extended to 2027-01-06 per D-033; ~30 working days remain at 6 days/week)
-Phase: Phase 1 (Check 3) PASS — moving to Phase 2 (post-Check-3 decisions and hardening). Stack VM (4608 MB, 3 vCPUs, 25 GB) and Linux victim (straxiom-victim-linux-1, 2048 MB, 2 vCPUs) run isolated on host-only 192.168.100.0/24 with Chrony synced (< 1 ms offset).
-Last completed (2026-12-01): Check 3 load run (check3-run4) passed all criteria (host min RAM 3,174 MB, pagefile +0.104 pp, 0 guest swap, 0 OOMs, max w_await 17.50 ms, ingest latency median 426 ms / max 1,928 ms); Sysmon source generated 2,171 events (incl. EventID 3 verified) and OpenObserve wazuh_alerts received 0 Sysmon events; D-033 (end date/scope) and D-034 (final sizing) logged; Task 1.7 Vector alerts.json pipeline fixed and verified.
+Date: 2026-12-02 (target end date extended to 2027-01-06 per D-033; ~30 working days remain at 6 days/week)
+Phase: Phase 2 (post-Check-3 decisions and hardening). Stack VM (4608 MB, 3 vCPUs, 25 GB, manual+Compose) and Linux victim (straxiom-victim-linux-1, 2048 MB, 2 vCPUs, Vagrant+Ansible in Ph 3) run isolated on host-only 192.168.100.0/24 with Chrony synced (< 1 ms offset).
+Last completed (2026-12-02): Settled and logged D-035 (B3 Sysmon via `logall_json` -> `archives.json` -> Vector -> `sysmon_raw`), D-036 (DeepSeek API behind gateway + Mac M4 local swap blueprint + scoped 3-vendor voting experiment), D-037 (UEBA v1 promoted to must-have; Stack VM manual+Compose), and D-038 (Decision G: human-gated recommendations only, no auto-close/auto-commit); pre-registered Check 3b in `docs/feasibility.md` and `eval/feasibility/check3b/params.env`; aligned `docs/scope.md` and `docs/decisions.md`.
 Blockers: none for Check 3.
-Open: Decision B (Sysmon path to OpenObserve: logall_json vs Vector direct, plus Check 3b if logall_json); D-029 post-Check-3 OpenObserve ingest credential/proxy hardening; Phase 0 leftovers (write minimal README.md, complete lab/versions.yml host tools, close stack VM clipboard/DnD/port 2222 if not done, log DNS fix + clean-os-baseline + parking storage tool + no-hosted-API/E5 rows, D-011 path drift); Decisions C/E/F/G/H; Sysmon Event 4 status note.
-Next: 1) Commit Check 3 evidence (check3-run4-host.csv, markers.sh, feasibility.md, decisions.md, CLAUDE.md) and take stack-post-check3 snapshot, 2) Settle Decision B (Sysmon path to OpenObserve), 3) Implement D-029 ingest credential/proxy + Phase 0 README/versions.yml cleanup before Phase 3 (Lab as code).
+Open: B3 wiring & Check 3b execution (`lab/wazuh/ossec.conf` + `pipeline/vector.yaml`); D-029 post-Check-3 OpenObserve ingest credential/proxy hardening; Phase 0 leftovers (write minimal README.md, complete lab/versions.yml host tools, close stack VM clipboard/DnD/port 2222 if not done, log DNS fix + clean-os-baseline + parking storage tool rows, D-011 path drift); Decisions C/D/F/H; Sysmon Event 4 status note.
+Next: 1) Review & commit `D-035`..`D-038` + Check 3b pre-registration, 2) Enable `<logall_json>yes</logall_json>` + `<update_check>no</update_check>` in `lab/wazuh/ossec.conf` and inspect one real Sysmon line in `archives.json`, 3) Wire `archives.json` -> `sysmon_raw` in `pipeline/vector.yaml`, run Check 3b, then implement `D-029` ingest hardening.
 ```
 </current_status>
 
@@ -118,7 +118,7 @@ Each rule has a reason. Teach the reason when a rule comes up, because the engin
 <decision_log_rules>
 `docs/decisions.md` is append-only. Never rewrite an old row. To change a decision, add a new row that supersedes it. Columns: ID, Date (when decided), Decision (from D-021 on, include "Options considered"), Reason, Affects (brief sections), Reversible by. Propose rows in chat, and write them to the file only after the engineer agrees.
 
-The log runs to D-034, so the next free ID is D-035. The brief patches used their own numbering, which does not match the log. Use the log's IDs, never the brief's. Status of the brief's draft rows:
+The log runs to D-038, so the next free ID is D-039. The brief patches used their own numbering, which does not match the log. Use the log's IDs, never the brief's. Status of the brief's draft rows:
 
 - Already covered: v1.3 D-020 (= D-020), v1.3 D-021 (logged as D-023), v1.4 D-022 (duplicates D-019), v1.4 D-023 (declined by D-021), v1.4 D-026 (`docker` group trade-off, settled by D-027).
 - Not logged yet: v1.3 D-019 (`clean-os-baseline` snapshot), v1.4 D-024 (pin all images; followed as a hard rule but not logged), v1.4 D-025 (DNS fix record).
