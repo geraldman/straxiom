@@ -9,6 +9,10 @@ sources:
     type: file
     include: ["/wazuh-logs/alerts/alerts.json"]
     read_from: beginning
+  wazuh_archives_file:
+    type: file
+    include: ["/wazuh-logs/archives/archives.json"]
+    read_from: beginning
 
 transforms: 
   wazuh_parse:
@@ -16,6 +20,29 @@ transforms:
     inputs: [wazuh_alerts_file]
     source: |
       . = parse_json!(.message)
+  wazuh_archives_parse:
+    type: remap
+    inputs: [wazuh_archives_file]
+    source: |
+      . = parse_json!(.message)
+  sysmon_only:
+    type: filter
+    inputs: [wazuh_archives_parse]
+    condition: '.predecoder.program_name == "sysmon"'
+  sysmon_extract:
+    type: remap
+    inputs: [sysmon_only]
+    source: |
+      raw_log, rerr = string(.full_log)
+      if rerr == null {
+        m, err = parse_regex(raw_log, r'<EventID>(?P<event_id>\d+)</EventID>')
+        if err == null {
+          id, ierr = to_int(m.event_id)
+          if ierr == null { .sysmon_event_id = id }
+        }
+        t, terr = parse_regex(raw_log, r'SystemTime="(?P<sysmon_time>[^"]+)"')
+        if terr == null { .sysmon_time = t.sysmon_time }
+      }
 
 sinks:
   openobserve:
@@ -50,3 +77,19 @@ sinks:
     healthcheck:
       enabled: true
       uri: http://openobserve:5080/healthz  
+  openobserve_sysmon:
+    type: http
+    inputs: [sysmon_extract]
+    uri: http://openobserve:5080/api/default/sysmon_raw/_json
+    method: post
+    auth:
+      strategy: basic
+      user: "${ZO_ROOT_USER_EMAIL}"
+      password: "${ZO_ROOT_USER_PASSWORD}"
+    compression: gzip
+    encoding:
+      codec: json
+      timestamp_format: rfc3339
+    healthcheck:
+      enabled: true
+      uri: http://openobserve:5080/healthz
