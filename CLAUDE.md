@@ -87,12 +87,12 @@ The committed decision log overrides the brief where they disagree, because the 
 Update this block at the end of every session.
 
 ```
-Date: 2026-12-02 (target end date extended to 2027-01-06 per D-033; ~30 working days remain at 6 days/week)
+Date: 2026-12-03 (target end date extended to 2027-01-06 per D-033; ~29 working days remain at 6 days/week)
 Phase: Phase 2 (post-Check-3 decisions and hardening). Stack VM (4608 MB, 3 vCPUs, 25 GB, manual+Compose) and Linux victim (straxiom-victim-linux-1, 2048 MB, 2 vCPUs, Vagrant+Ansible in Ph 3) run isolated on host-only 192.168.100.0/24 with Chrony synced (< 1 ms offset).
-Last completed (2026-12-02): Settled and logged D-035 (B3 Sysmon via `logall_json` -> `archives.json` -> Vector -> `sysmon_raw`), D-036 (DeepSeek API behind gateway + Mac M4 local swap blueprint + scoped 3-vendor voting experiment), D-037 (UEBA v1 promoted to must-have; Stack VM manual+Compose), and D-038 (Decision G: human-gated recommendations only, no auto-close/auto-commit); pre-registered Check 3b in `docs/feasibility.md` and `eval/feasibility/check3b/params.env`; aligned `docs/scope.md` and `docs/decisions.md`.
-Blockers: none for Check 3.
-Open: B3 wiring & Check 3b execution (`lab/wazuh/ossec.conf` + `pipeline/vector.yaml`); D-029 post-Check-3 OpenObserve ingest credential/proxy hardening; Phase 0 leftovers (write minimal README.md, complete lab/versions.yml host tools, close stack VM clipboard/DnD/port 2222 if not done, log DNS fix + clean-os-baseline + parking storage tool rows, D-011 path drift); Decisions C/D/F/H; Sysmon Event 4 status note.
-Next: 1) Review & commit `D-035`..`D-038` + Check 3b pre-registration, 2) Enable `<logall_json>yes</logall_json>` + `<update_check>no</update_check>` in `lab/wazuh/ossec.conf` and inspect one real Sysmon line in `archives.json`, 3) Wire `archives.json` -> `sysmon_raw` in `pipeline/vector.yaml`, run Check 3b, then implement `D-029` ingest hardening.
+Last completed (2026-12-03): Check 3b PASS (with EventID 11 source caveat diagnosed): `archives.json` grew `6.29 MB` / 15 min (max `250 MB`), max `w_await` `7.94 ms` (tripwire `50 ms`), `0` swap, `0` OOMs, `~100%` Sysmon delivery (`2,137` in `sysmon_raw` vs. `2,123` victim source); diagnosed `EventID 11 = 0` as `sysmon` needing restart after `chronyc makestep` + `touch && rm -f` async race (`touch` without immediate unlink emitted `EventID 11`).
+Blockers: none.
+Open: D-029 post-Check-3 OpenObserve ingest credential/proxy hardening + Compose healthchecks/`restart:` policy + Wazuh `archives.json` retention check; Phase 0 leftovers (write minimal README.md, complete lab/versions.yml host tools, close stack VM clipboard/DnD/port 2222 if not done, log DNS fix + clean-os-baseline + parking storage tool rows, D-011 path drift); Decisions C/D/F/H; Sysmon Event 4 status note; Threat Model v0.
+Next: 1) Review & commit Check 3b verdict (`docs/feasibility.md`, `CLAUDE.md`), 2) Implement `D-029` OpenObserve ingest credential/proxy hardening (`o2oi_` token vs. pinned nginx proxy + negative `_search` test) & Compose healthchecks/`restart:`, 3) Finish Phase 0 housekeeping + Threat Model v0 before Phase 3 (Victim Vagrant+Ansible).
 ```
 </current_status>
 

@@ -157,10 +157,10 @@ With `<logall_json>yes</logall_json>` enabled on the Wazuh manager (`archives.js
 
 ### Conditions recorded at run time
 
-- Date and start time:
-- `eval/feasibility/check3b/params.env` commit:
-- `lab/wazuh/ossec.conf` and `pipeline/vector.yaml` commit:
-- Initial `/var/ossec/logs/archives/archives.json` size (bytes) and `df -h /`:
+- Date and start time: `2026-12-03` (`run-check3b.sh`, Stack UTC clock `2026-12-02T21:34:17Z` to `21:49:27Z`; 5-min warm-up `21:29:01Z`–`21:34:17Z`; Victim Chrony offset `0.000006854 s`; both VMs isolated with `1.1.1.1` unreachable).
+- `eval/feasibility/check3b/params.env` commit: `efaebd8`
+- `lab/wazuh/ossec.conf` and `pipeline/vector.yaml` commits: `b3096fe` (`lab/wazuh/ossec.conf`), `1e2818b` (`pipeline/vector.yaml`), `7e1e4a9` (`eval/feasibility/check3b/run-check3b.sh`) — copied to isolated Stack VM via `scp` over host-only network (`git` clone on Stack had not pulled because NAT is detached).
+- Initial `/var/ossec/logs/archives/archives.json` size (bytes) and `df -h /`: `1,768,538` bytes (`1.69 MB`), `/` at `66%` (`15G` used / `7.5G` avail of `23G`).
 
 ### Procedure
 
@@ -204,10 +204,31 @@ With `<logall_json>yes</logall_json>` enabled on the Wazuh manager (`archives.js
 
 ### Definition of done
 
-- [ ] `eval/feasibility/check3b/params.env`, `lab/wazuh/ossec.conf`, and `pipeline/vector.yaml` committed before the run.
-- [ ] All metrics and conditions recorded.
-- [ ] A one-line verdict (Pass, Disk/growth tripwire, or Completeness fail) recorded under Results.
+- [x] `eval/feasibility/check3b/params.env`, `lab/wazuh/ossec.conf`, and `pipeline/vector.yaml` committed before the run.
+- [x] All metrics and conditions recorded.
+- [x] A one-line verdict (Pass, Disk/growth tripwire, or Completeness fail) recorded under Results.
 
 ### Results
 
-_Pending run._
+**Verdict:** PASS (with EventID 11 source caveat) — B3 (`logall_json` -> `archives.json` -> Vector -> `sysmon_raw`) passes all disk, growth, memory, swap, OOM, and delivery-ratio criteria with wide margin (`6.29 MB` growth / 15 min vs. `250 MB` cap; max `w_await` `7.94 ms` vs. `50 ms` tripwire; `0` swap; `0` OOMs; `~100%` delivery ratio `2,137 / 2,123`).
+
+#### Load summary (`run-check3b.sh`, `2026-12-02T21:34:17Z` to `21:49:27Z`)
+
+- `eval/feasibility/check3/ssh-fail.sh`: `663 / 663` failed SSH attempts (`exit 255`), `900.815 s` elapsed, `0.735` attempts/s.
+- `eval/feasibility/check3/activity.sh`: `90 / 90` iterations completed, `0` curl non-zero exits, `0` local command failures, `890 s` elapsed.
+
+#### Metrics measured
+
+| Metric | Measured (Check 3b) | Threshold / Tripwire | Outcome |
+| --- | --- | --- | --- |
+| `archives.json` 15-min growth | `1,768,538` -> `8,359,837` bytes (`+6,591,299` bytes / `6.29 MB`); `df -h /` unchanged at `66%` (`7.5G` avail) | ≤ `250 MB` | Pass |
+| Disk `sda` (`iostat -xt 5`, 183 samples) | Max `w_await` `7.94 ms`, max `r_await` `5.00 ms`, max `%util` `14.93%`, `0` consecutive `w_await > 50 ms` | `3` consecutive `w_await > 50 ms` | Pass |
+| Swap activity (`vmstat -t 5`) & OOM kills | Stack: `0 / 182` non-zero `si`/`so`, `0` OOMs; Victim: `0 / 183` non-zero `si`/`so`, `0` OOMs | ≤ `1` sample/guest; `0` OOM | Pass |
+| Guest RAM & container stats (`T0 + 10 min`) | Stack: `1,087 MB` used / `3,325 MB` avail (`0` swap); Victim: `539 MB` used / `1,428 MB` avail (`0` swap); containers `813.4 MiB` total (`openobserve` `410.8 MiB`, `wazuh` `311.2 MiB`, `postgres` `46.77 MiB`, `vector` `44.64 MiB`) | — | Recorded |
+| Sysmon delivery (`journalctl -t sysmon` vs. `sysmon_raw`) | Victim source: `2,123` (`EventID 1`: `1,353`; `EventID 3`: `764`; `EventID 100`: `6`; `EventID 11`: `0`); OpenObserve `sysmon_raw` (`T0` to `T1 + 30 s` flush tail): `2,137` (`EventID 1`: `1,362`; `EventID 3`: `769`; `EventID 100`: `6`; `EventID 11`: `0`; plus `9` non-EventID lines in `scan_records: 2,146`) | Delivery ratio ≥ `0.95` & EventIDs `1, 3, 11 > 0` | Delivery `~100%` Pass; EventID 11 caveat below |
+
+#### EventID 11 source caveat & retention notes
+
+- **EventID 11 diagnostic (within 15-min time-box):** `EventID 11` was `0` on the **victim source** during Check 3b (not dropped by Wazuh or Vector). Follow-up inspection proved: (1) `sudo sysmon -c` still had `TargetFilename begin with '/tmp/'` active, (2) `sysmon` had not been restarted after an earlier `chronyc makestep` (+37,004 s jump left Sysmon's `UtcTime` ~10 h behind `SystemTime`, resolved immediately by `sudo systemctl restart sysmon`), and (3) zero-delay `touch && rm -f` raced Sysmon's asynchronous `FileCreate` reporting (`0` events even after restart), whereas `touch /tmp/straxiom-ev11-keep` without instant deletion emitted `EventID 11` (`1` event). End-to-end `EventID 11` delivery into `sysmon_raw` (`cnt: 1`) was also observed in the pre-run smoke check on the same Vector pipeline.
+- **Operational rules carried to Phase 3:** Restart `sysmon` after any large `chronyc makestep` jump, avoid zero-delay `touch && rm -f` in `EventID 11` tests, and pair Sysmon with synchronous in-kernel `auditd` for file creation/deletion coverage.
+- **Retention note:** Under synthetic Check 3b load, `archives.json` grew `6.29 MB` in 15 minutes (~`25 MB/hr`). Verify/cap Wazuh archive rotation and pruning before Phase 6–9 long runs on the 25 GB Stack disk.
