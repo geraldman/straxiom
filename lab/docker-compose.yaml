@@ -3,19 +3,31 @@ name: straxiom
 services:
   postgres:
     image: postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f
+    restart: unless-stopped
     environment: [POSTGRES_PASSWORD]
     volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   openobserve:
     image: public.ecr.aws/zinclabs/openobserve:v1.1.2@sha256:4a154849432f75c4fb024de32fe34163c02406c905dab22bf8d213d2e3386392
+    restart: unless-stopped
     environment: [ZO_ROOT_USER_EMAIL, ZO_ROOT_USER_PASSWORD, ZO_DATA_DIR]
     volumes: [o2data:/data]
     ports: ["192.168.100.10:5080:5080"]
 
   vector:
     image: timberio/vector:0.61.0-alpine@sha256:3bb7ed5152910ed51729e256937b1d8a4bf67ff624e9d565e8e5877bffd015c7
+    restart: unless-stopped
+    # D-029: ingest-only o2oi_ token; Vector must never hold ZO_ROOT_USER_PASSWORD
     # Vector >= 0.57 does not expand ${VAR} in its config unless this is set (credentials come from .env)
-    environment: [ZO_ROOT_USER_EMAIL, ZO_ROOT_USER_PASSWORD, VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION=true]
+    environment:
+      - ZO_ROOT_USER_EMAIL
+      - O2_INGEST_TOKEN=${O2_INGEST_TOKEN:?set O2_INGEST_TOKEN in .env (D-029)}
+      - VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION=true
     volumes:
       - ../pipeline/vector.yaml:/etc/vector/vector.yaml:ro
       - ../testdata:/testdata:ro
@@ -26,6 +38,7 @@ services:
 
   wazuh:
     image: wazuh/wazuh-manager:4.14.10@sha256:dcda4869e2f792e92f03bce93f85b4bdf103756ea61cfca8ba9f3eabeb05365b
+    restart: unless-stopped
     # fixed name: the image puts it in the enrollment certificate it generates
     hostname: wazuh-manager
     # D-030: replaces the default API users; ':?' makes compose refuse to start if unset (fail closed)
