@@ -30,3 +30,13 @@ images:
     tag: "4.14.10"
     digest: sha256:dcda4869e2f792e92f03bce93f85b4bdf103756ea61cfca8ba9f3eabeb05365b
     pulled: 2026-11-12
+
+tools:
+  virtualbox: "7.2.0 r170228"
+  sysmon_for_linux:
+    version: "1.5.3"
+    schema: "4.90"
+  wazuh_agent: "4.14.10"
+  docker_engine: "unverified (run docker version on stack)"
+  docker_compose: "unverified (run docker compose version on stack)"
+  chrony: "unverified (run chronyc -v on stack)"

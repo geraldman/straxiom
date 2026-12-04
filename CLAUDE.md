@@ -87,12 +87,12 @@ The committed decision log overrides the brief where they disagree, because the 
 Update this block at the end of every session.
 
 ```
-Date: 2026-12-03 (target end date extended to 2027-01-06 per D-033; ~29 working days remain at 6 days/week)
-Phase: Phase 2 (post-Check-3 decisions and hardening). Stack VM (4608 MB, 3 vCPUs, 25 GB, manual+Compose) and Linux victim (straxiom-victim-linux-1, 2048 MB, 2 vCPUs, Vagrant+Ansible in Ph 3) run isolated on host-only 192.168.100.0/24 with Chrony synced (< 1 ms offset).
-Last completed (2026-12-03): Check 3b PASS (with EventID 11 source caveat diagnosed): `archives.json` grew `6.29 MB` / 15 min (max `250 MB`), max `w_await` `7.94 ms` (tripwire `50 ms`), `0` swap, `0` OOMs, `~100%` Sysmon delivery (`2,137` in `sysmon_raw` vs. `2,123` victim source); diagnosed `EventID 11 = 0` as `sysmon` needing restart after `chronyc makestep` + `touch && rm -f` async race (`touch` without immediate unlink emitted `EventID 11`).
+Date: 2026-12-04 (target end date extended to 2027-01-06 per D-033; ~28 working days remain at 6 days/week)
+Phase: Phase 2 complete — ready for Phase 3 (Victim Lab as Code: Vagrant + Ansible). Stack VM (4608 MB, 3 vCPUs, 25 GB, manual+Compose) and Linux victim (straxiom-victim-linux-1, 2048 MB, 2 vCPUs, Vagrant+Ansible in Ph 3) run isolated on host-only 192.168.100.0/24 with Chrony synced (< 1 ms offset).
+Last completed (2026-12-04): Verified D-029 (`o2oi_` ingest-only token: ingest=200, `_search`=401, `streams`=401; `d029-verify` live in `wazuh_alerts`; zero root password in Vector env) + Compose `restart: unless-stopped` & Postgres healthcheck; logged D-039 (stay on VirtualBox, Stack VM Ansible control node `C1`), D-040 (Postgres 17.11 case store), and D-041 (no STRAXIOM acronym expansion); wrote Threat Model v0 (`docs/threat-model.md`) and `README.md`; updated `lab/versions.yml`.
 Blockers: none.
-Open: D-029 post-Check-3 OpenObserve ingest credential/proxy hardening + Compose healthchecks/`restart:` policy + Wazuh `archives.json` retention check; Phase 0 leftovers (write minimal README.md, complete lab/versions.yml host tools, close stack VM clipboard/DnD/port 2222 if not done, log DNS fix + clean-os-baseline + parking storage tool rows, D-011 path drift); Decisions C/D/F/H; Sysmon Event 4 status note; Threat Model v0.
-Next: 1) Review & commit Check 3b verdict (`docs/feasibility.md`, `CLAUDE.md`), 2) Implement `D-029` OpenObserve ingest credential/proxy hardening (`o2oi_` token vs. pinned nginx proxy + negative `_search` test) & Compose healthchecks/`restart:`, 3) Finish Phase 0 housekeeping + Threat Model v0 before Phase 3 (Victim Vagrant+Ansible).
+Open: 3 Stack tool versions in `lab/versions.yml` (`docker`, `compose`, `chrony`); Phase 0 minor leftovers (stack VM clipboard/DnD/port 2222 audit, log DNS fix + clean-os-baseline + parking storage tool rows, D-011 path drift, Sysmon Event 4 status note); Decision F / gateway egress allowlist (Phase 7); Wazuh `archives.json` logrotate/retention cap before Phase 6–9 long runs.
+Next: 1) Commit `D-029` changes (`.env.example`, `lab/docker-compose.yaml`, `pipeline/vector.yaml`) and Phase 2 close-out docs (`docs/decisions.md`, `docs/threat-model.md`, `README.md`, `lab/versions.yml`, `CLAUDE.md`), 2) Fill remaining 3 Stack tool versions in `lab/versions.yml`, 3) Start Phase 3: install & pin Vagrant on host + Ansible (`pipx`) on Stack VM, then build Victim `Vagrantfile` + Ansible roles (`base`, `sysmon`, `auditd`, `wazuh_agent`, `atomic_red_team`).
 ```
 </current_status>
 
@@ -118,7 +118,7 @@ Each rule has a reason. Teach the reason when a rule comes up, because the engin
 <decision_log_rules>
 `docs/decisions.md` is append-only. Never rewrite an old row. To change a decision, add a new row that supersedes it. Columns: ID, Date (when decided), Decision (from D-021 on, include "Options considered"), Reason, Affects (brief sections), Reversible by. Propose rows in chat, and write them to the file only after the engineer agrees.
 
-The log runs to D-038, so the next free ID is D-039. The brief patches used their own numbering, which does not match the log. Use the log's IDs, never the brief's. Status of the brief's draft rows:
+The log runs to D-041, so the next free ID is D-042. The brief patches used their own numbering, which does not match the log. Use the log's IDs, never the brief's. Status of the brief's draft rows:
 
 - Already covered: v1.3 D-020 (= D-020), v1.3 D-021 (logged as D-023), v1.4 D-022 (duplicates D-019), v1.4 D-023 (declined by D-021), v1.4 D-026 (`docker` group trade-off, settled by D-027).
 - Not logged yet: v1.3 D-019 (`clean-os-baseline` snapshot), v1.4 D-024 (pin all images; followed as a hard rule but not logged), v1.4 D-025 (DNS fix record).
