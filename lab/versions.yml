@@ -40,3 +40,8 @@ tools:
   docker_engine: "29.9.3"
   docker_compose: "5.7.0"
   chrony: "4.5"
+  vagrant: "2.4.9"
+  ansible_core: "2.21.7"
+
+boxes:
+  bento_ubuntu_24_04: "202510.26.0"

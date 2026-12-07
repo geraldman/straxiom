@@ -1,0 +1,59 @@
+# Single source of truth for the STRAXIOM lab topology (brief §5).
+# Drives Vagrantfile (host VM creation) and the Ansible inventory generator (Stack VM).
+# Keep the schema minimal: add fields only when a real device consumes them.
+
+network:
+  name: straxiom-lab
+  cidr: 192.168.100.0/24
+  host_ip: 192.168.100.1
+  hostonly_adapter: "VirtualBox Host-Only Ethernet Adapter #3"
+
+preflight:
+  host_min_headroom_mb: 1500
+  min_free_disk_gb: 15
+
+devices:
+  stack:
+    role_type: stack
+    managed_by: manual   # D-037: persistent Stack VM documented from stack-post-check3
+    vm_name: UbuntuServer
+    os: ubuntu-24.04
+    ip: 192.168.100.10
+    ram_mb: 4608         # D-034 locked sizing
+    cpus: 3
+    disk_gb: 25
+    enabled: true
+
+  linux-victim-01:
+    role_type: victim_linux
+    managed_by: vagrant
+    vm_name: straxiom-vagrant-victim-01   # distinct from manual Check 3 VM straxiom-victim-linux-1
+    os: ubuntu-24.04
+    box: bento/ubuntu-24.04
+    box_version: "202510.26.0"
+    ip: 192.168.100.21
+    ram_mb: 2048         # D-034 locked sizing
+    cpus: 2
+    disk_gb: 25
+    # Verified from bento/ubuntu-24.04 (202510.26.0) box.ovf (D-006).
+    storage_controllers:
+      - "IDE Controller"
+      - "SATA Controller"
+    telemetry:
+      - auditd
+      - sysmon_linux
+      - wazuh_agent
+    enabled: true
+
+  win-victim-01:
+    role_type: victim_windows
+    managed_by: manual
+    os: windows-11-eval
+    ip: 192.168.100.31
+    ram_mb: 4096
+    cpus: 2
+    disk_gb: null
+    telemetry:
+      - sysmon
+      - wazuh_agent
+    enabled: false       # D-033: stretch tier cut to future work

@@ -1,0 +1,49 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+# Drives disposable Vagrant VMs defined in lab/lab.yml (D-037, D-039).
+
+require "yaml"
+
+LAB_CONFIG_PATH = File.expand_path("lab.yml", __dir__)
+lab = YAML.safe_load(File.read(LAB_CONFIG_PATH))
+devices = lab.fetch("devices", {})
+
+Vagrant.configure("2") do |config|
+  devices.each do |name, dev|
+    next unless dev["enabled"] == true && dev["managed_by"] == "vagrant"
+
+    box = dev["box"].to_s.strip
+    box_ver = dev["box_version"].to_s.strip
+    if box.empty? || box_ver.empty? || box_ver.start_with?("TODO_")
+      raise "Refusing to configure '#{name}': box and pinned box_version must be set in lab/lab.yml (no unpinned boxes)."
+    end
+
+    config.vm.define name do |node|
+      node.vm.box = box
+      node.vm.box_version = box_ver
+      node.vm.hostname = name
+
+      # D-012: never expose host directories into a potentially compromised victim.
+      node.vm.synced_folder ".", "/vagrant", disabled: true
+
+      # D-015: isolated lab network on 192.168.100.0/24.
+      node.vm.network "private_network", ip: dev.fetch("ip")
+
+      node.vm.provider "virtualbox" do |vb|
+        vb.name = dev.fetch("vm_name", name)
+        vb.memory = dev.fetch("ram_mb")
+        vb.cpus = dev.fetch("cpus")
+        vb.gui = false
+
+        # Close host-to-guest channels (Brief §11).
+        vb.customize ["modifyvm", :id, "--clipboard-mode", "disabled"]
+        vb.customize ["modifyvm", :id, "--drag-and-drop", "disabled"]
+
+        # D-006: enable host I/O cache on each configured storage controller.
+        Array(dev["storage_controllers"]).each do |ctrl|
+          vb.customize ["storagectl", :id, "--name", ctrl.to_s, "--hostiocache", "on"]
+        end
+      end
+    end
+  end
+end
