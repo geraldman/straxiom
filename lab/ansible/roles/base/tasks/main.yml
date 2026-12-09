@@ -1,0 +1,122 @@
+---
+- name: Force IPv4 for apt inside VirtualBox NAT
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/99force-ipv4
+    content: |
+      Acquire::ForceIPv4 "true";
+    mode: "0644"
+
+- name: Check whether base lab prerequisites are already installed
+  ansible.builtin.command:
+    cmd: >-
+      dpkg-query -W -f='${Status}\n'
+      chrony curl gnupg ca-certificates apt-transport-https sysstat net-tools
+  register: base_prereqs_check
+  changed_when: false
+  failed_when: false
+
+- name: Install base lab prerequisites
+  ansible.builtin.apt:
+    name:
+      - chrony
+      - curl
+      - gnupg
+      - ca-certificates
+      - apt-transport-https
+      - sysstat
+      - net-tools
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: >-
+    base_prereqs_check.rc != 0 or
+    ('not-installed' in (base_prereqs_check.stdout | default(''))) or
+    ('config-files' in (base_prereqs_check.stdout | default('')))
+
+- name: Check installed kernel packages to hold
+  ansible.builtin.command:
+    cmd: >-
+      dpkg-query -W -f='${Status}|${Package}\n'
+      linux-image-generic
+      linux-headers-generic
+      linux-generic
+      linux-image-{{ ansible_facts['kernel'] }}
+  register: base_kernel_pkgs
+  changed_when: false
+  failed_when: false
+
+- name: Hold installed kernel packages to keep eBPF sensors stable (D-007)
+  ansible.builtin.dpkg_selections:
+    name: "{{ item.split('|')[1] }}"
+    selection: hold
+  loop: "{{ base_kernel_pkgs.stdout_lines | select('search', 'ok installed') | list }}"
+
+- name: Gather service facts to disable background apt timers
+  ansible.builtin.service_facts:
+
+- name: Stop and disable unattended-upgrades and apt daily timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop:
+    - unattended-upgrades.service
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+  when: item in ansible_facts.services
+
+# D-026: stop Bento Guest Additions 7.2.4 VBoxService from fighting Chrony or spamming VMMDev on host 7.2.0.
+- name: Stop and disable VirtualBox Guest Additions service (D-026)
+  ansible.builtin.systemd_service:
+    name: vboxadd-service.service
+    state: stopped
+    enabled: false
+  when: "'vboxadd-service.service' in ansible_facts.services"
+
+- name: Disable default public NTP pools in chrony.conf (D-026)
+  ansible.builtin.replace:
+    path: /etc/chrony/chrony.conf
+    regexp: '^pool '
+    replace: '#pool '
+  notify: restart chrony
+
+- name: Ensure stack server chrony config is absent on victim
+  ansible.builtin.file:
+    path: /etc/chrony/conf.d/straxiom-lab.conf
+    state: absent
+  notify: restart chrony
+
+- name: Point victim chrony to stack VM time source (D-026)
+  ansible.builtin.copy:
+    dest: /etc/chrony/sources.d/straxiom-stack.sources
+    content: |
+      server {{ stack_ip }} iburst
+    mode: "0644"
+  notify: restart chrony
+
+- name: Allow chrony to step clock immediately on reboot or pause/resume (D-026)
+  ansible.builtin.copy:
+    dest: /etc/chrony/conf.d/10-straxiom-makestep.conf
+    content: |
+      makestep 1.0 -1
+    mode: "0644"
+  notify: restart chrony
+
+- name: Ensure chrony service is enabled and running
+  ansible.builtin.systemd_service:
+    name: chrony
+    state: started
+    enabled: true
+
+- name: Deploy boot-time Chrony and sensor resync unit (D-026)
+  ansible.builtin.copy:
+    src: straxiom-time-sync.service
+    dest: /etc/systemd/system/straxiom-time-sync.service
+    mode: "0644"
+  notify: run straxiom-time-sync
+
+- name: Enable boot-time Chrony and sensor resync unit (D-026)
+  ansible.builtin.systemd_service:
+    name: straxiom-time-sync.service
+    enabled: true
+    daemon_reload: true

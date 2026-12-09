@@ -1,0 +1,33 @@
+---
+- name: Check whether auditd packages are already installed
+  ansible.builtin.command:
+    cmd: dpkg-query -W -f='${Status}\n' auditd audispd-plugins
+  register: auditd_pkgs_check
+  changed_when: false
+  failed_when: false
+
+- name: Install auditd and audispd-plugins
+  ansible.builtin.apt:
+    name:
+      - auditd
+      - audispd-plugins
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: >-
+    auditd_pkgs_check.rc != 0 or
+    ('not-installed' in (auditd_pkgs_check.stdout | default(''))) or
+    ('config-files' in (auditd_pkgs_check.stdout | default('')))
+
+- name: Deploy STRAXIOM auditd rules
+  ansible.builtin.copy:
+    src: 50-straxiom.rules
+    dest: /etc/audit/rules.d/50-straxiom.rules
+    mode: "0640"
+  notify: reload auditd rules
+
+- name: Ensure auditd service is enabled and running
+  ansible.builtin.systemd_service:
+    name: auditd
+    state: started
+    enabled: true

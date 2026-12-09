@@ -4,8 +4,10 @@ Detaches (default) or re-attaches temporary NAT on a VirtualBox VM (D-010).
 
 .DESCRIPTION
 Powers off the target VM cleanly via ACPI if running, sets adapter 1 (--nic1)
-to 'none' (isolated) or 'nat' (temporary logged internet path during provisioning),
-optionally boots headless, and verifies the resulting NIC state.
+to 'null' with '--cable-connected1=off' (isolated; keeps PCI slot 1 intact so
+Bento's eth0/eth1 naming does not shift host-only eth1 to eth0) or 'nat'
+(temporary logged internet path during provisioning), optionally boots headless,
+and verifies the resulting NIC state.
 #>
 [CmdletBinding()]
 param(
@@ -52,16 +54,24 @@ if ($state -ne "poweroff") {
     }
 }
 
-$targetNic1 = if ($AttachNat) { "nat" } else { "none" }
+$targetNic1 = if ($AttachNat) { "nat" } else { "null" }
+$targetCable1 = if ($AttachNat) { "on" } else { "off" }
 if ($AttachNat) {
-    Write-Output "NOTE (D-010): Attaching temporary NAT (--nic1=nat) to '$VmName' for provisioning."
+    Write-Output "NOTE (D-010): Attaching temporary NAT (--nic1=nat, cable on) to '$VmName' for provisioning."
 } else {
-    Write-Output "Isolating '$VmName': removing NAT (--nic1=none, D-010)."
+    Write-Output "Isolating '$VmName': disconnecting NAT (--nic1=null --cable-connected1=off, D-010)."
 }
 
-& $VBoxManage modifyvm $VmName "--nic1=$targetNic1"
+& $VBoxManage modifyvm $VmName "--nic1=$targetNic1" "--cable-connected1=$targetCable1"
 if ($LASTEXITCODE -ne 0) {
-    Write-Error "Failed to set --nic1=$targetNic1 on '$VmName'."
+    Write-Error "Failed to set --nic1=$targetNic1 --cable-connected1=$targetCable1 on '$VmName'."
+    exit 1
+}
+
+# D-026: keep VirtualBox Guest Additions from overwriting Chrony with host wall time.
+& $VBoxManage setextradata $VmName "VBoxInternal/Devices/VMMDev/0/Config/GetHostTimeDisabled" "1"
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "Failed to disable Guest Additions host time sync on '$VmName'."
     exit 1
 }
 
@@ -75,4 +85,4 @@ if (-not $NoRestart) {
 }
 
 Write-Output "--- Verified NIC state for '$VmName' ---"
-& $VBoxManage showvminfo $VmName --machinereadable | Select-String '^VMState=|^nic1=|^nic2='
+& $VBoxManage showvminfo $VmName --machinereadable | Select-String '^VMState=|^nic1=|^cableconnected1=|^nic2='

@@ -1,0 +1,10 @@
+# Synchronous in-kernel file and identity auditing (complements Sysmon for Linux).
+-w /etc/cron.d -p wa -k straxiom_cron
+-w /etc/crontab -p wa -k straxiom_cron
+-w /var/spool/cron -p wa -k straxiom_cron
+-w /etc/systemd/system -p wa -k straxiom_systemd
+-w /etc/passwd -p wa -k straxiom_identity
+-w /etc/shadow -p wa -k straxiom_identity
+-w /etc/sudoers -p wa -k straxiom_priv
+-w /etc/sudoers.d -p wa -k straxiom_priv
+-w /tmp -p w -k straxiom_tmp_write

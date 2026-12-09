@@ -45,3 +45,5 @@ tools:
 
 boxes:
   bento_ubuntu_24_04: "202510.26.0"
+  # Bento 202510.26.0 kernel (Sysmon 1.5.3 verified: EventID 1, 3, 4, 11, 100; D-016)
+  victim_box_kernel: "6.8.0-86-generic"

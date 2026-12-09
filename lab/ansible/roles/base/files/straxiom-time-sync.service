@@ -1,0 +1,16 @@
+[Unit]
+Description=Wait for Chrony sync, purge pre-step journal, and resync Sysmon and Wazuh (D-026)
+After=chrony.service network-online.target sysmon.service wazuh-agent.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/bin/chronyc burst 4/4
+ExecStart=/usr/bin/chronyc waitsync 20 0.5 0 1
+ExecStart=-/usr/bin/systemctl try-restart sysmon
+ExecStart=/usr/bin/journalctl --rotate
+ExecStart=/usr/bin/journalctl --vacuum-size=1
+ExecStart=-/usr/bin/systemctl try-restart wazuh-agent
+
+[Install]
+WantedBy=multi-user.target

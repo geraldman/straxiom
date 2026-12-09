@@ -1,0 +1,86 @@
+---
+- name: Check whether Wazuh GPG keyring exists
+  ansible.builtin.stat:
+    path: /usr/share/keyrings/wazuh.gpg
+  register: wazuh_keyring
+
+- name: Download Wazuh GPG signing key
+  ansible.builtin.get_url:
+    url: https://packages.wazuh.com/key/GPG-KEY-WAZUH
+    dest: /tmp/wazuh-gpg.asc
+    mode: "0644"
+  when: not wazuh_keyring.stat.exists
+
+- name: Dearmor Wazuh GPG key into /usr/share/keyrings/wazuh.gpg
+  ansible.builtin.command:
+    cmd: gpg --batch --yes --dearmor -o /usr/share/keyrings/wazuh.gpg /tmp/wazuh-gpg.asc
+  when: not wazuh_keyring.stat.exists
+
+- name: Set permissions on Wazuh GPG keyring
+  ansible.builtin.file:
+    path: /usr/share/keyrings/wazuh.gpg
+    mode: "0644"
+
+- name: Remove temporary Wazuh GPG ASCII key
+  ansible.builtin.file:
+    path: /tmp/wazuh-gpg.asc
+    state: absent
+
+- name: Configure Wazuh 4.x apt repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/wazuh.list
+    content: |
+      deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/4.x/apt/ stable main
+    mode: "0644"
+
+- name: Check whether wazuh-agent is already installed
+  ansible.builtin.command:
+    cmd: dpkg-query -W -f='${Status}' wazuh-agent
+  register: wazuh_pkg
+  changed_when: false
+  failed_when: false
+
+- name: Install pinned Wazuh agent 4.14.10 (D-024)
+  ansible.builtin.apt:
+    name: wazuh-agent=4.14.10-1
+    state: present
+    update_cache: true
+  environment:
+    WAZUH_MANAGER: "{{ wazuh_manager_ip }}"
+    WAZUH_AGENT_NAME: "{{ wazuh_agent_name }}"
+  when: "'ok installed' not in (wazuh_pkg.stdout | default(''))"
+
+- name: Hold wazuh-agent package to prevent version skew above manager
+  ansible.builtin.dpkg_selections:
+    name: wazuh-agent
+    selection: hold
+
+- name: Check whether stock ossec.conf already configures audit.log
+  ansible.builtin.command:
+    cmd: >-
+      awk '/BEGIN STRAXIOM AUDITD/{skip=1;next}
+      /END STRAXIOM AUDITD/{skip=0;next}
+      !skip && index($0, "/var/log/audit/audit.log"){found=1}
+      END{exit(found?0:1)}' /var/ossec/etc/ossec.conf
+  register: wazuh_stock_audit
+  changed_when: false
+  failed_when: false
+
+- name: Ensure auditd localfile block is present only if stock config lacks it
+  ansible.builtin.blockinfile:
+    path: /var/ossec/etc/ossec.conf
+    insertbefore: '</ossec_config>'
+    marker: "  <!-- {mark} STRAXIOM AUDITD -->"
+    state: "{{ 'absent' if wazuh_stock_audit.rc == 0 else 'present' }}"
+    block: |
+      <localfile>
+        <log_format>audit</log_format>
+        <location>/var/log/audit/audit.log</location>
+      </localfile>
+  notify: restart wazuh-agent
+
+- name: Ensure wazuh-agent service is enabled and running
+  ansible.builtin.systemd_service:
+    name: wazuh-agent
+    state: started
+    enabled: true

@@ -1,0 +1,74 @@
+---
+- name: Check whether Microsoft package repo config is installed
+  ansible.builtin.command:
+    cmd: dpkg-query -W -f='${Status}' packages-microsoft-prod
+  register: sysmon_ms_prod
+  changed_when: false
+  failed_when: false
+
+- name: Download packages-microsoft-prod for Ubuntu 24.04
+  ansible.builtin.get_url:
+    url: https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
+    dest: /tmp/packages-microsoft-prod.deb
+    mode: "0644"
+  when: "'ok installed' not in (sysmon_ms_prod.stdout | default(''))"
+
+- name: Install packages-microsoft-prod repository package
+  ansible.builtin.apt:
+    deb: /tmp/packages-microsoft-prod.deb
+  when: "'ok installed' not in (sysmon_ms_prod.stdout | default(''))"
+
+- name: Remove temporary packages-microsoft-prod deb
+  ansible.builtin.file:
+    path: /tmp/packages-microsoft-prod.deb
+    state: absent
+
+- name: Check whether sysmonforlinux is already installed
+  ansible.builtin.command:
+    cmd: dpkg-query -W -f='${Status}' sysmonforlinux
+  register: sysmon_pkg
+  changed_when: false
+  failed_when: false
+
+- name: Install pinned Sysmon for Linux 1.5.3 (D-016)
+  ansible.builtin.apt:
+    name: "sysmonforlinux=1.5.3*"
+    state: present
+    update_cache: true
+  when: "'ok installed' not in (sysmon_pkg.stdout | default(''))"
+
+- name: Hold sysmonforlinux package
+  ansible.builtin.dpkg_selections:
+    name: sysmonforlinux
+    selection: hold
+
+- name: Ensure /etc/sysmon directory exists
+  ansible.builtin.file:
+    path: /etc/sysmon
+    state: directory
+    mode: "0755"
+
+- name: Deploy Sysmon XML config (D-017)
+  ansible.builtin.copy:
+    src: config.xml
+    dest: /etc/sysmon/straxiom-config.xml
+    mode: "0644"
+  register: sysmon_cfg
+
+- name: Inspect active Sysmon configuration in memory
+  ansible.builtin.command:
+    cmd: sysmon -c
+  register: sysmon_c_check
+  changed_when: false
+  failed_when: false
+
+- name: Apply Sysmon configuration when updated or uninitialized
+  ansible.builtin.command:
+    cmd: sysmon -accepteula -i /etc/sysmon/straxiom-config.xml
+  when: sysmon_cfg.changed or ('/etc/cron' not in (sysmon_c_check.stdout | default('')))
+
+- name: Ensure sysmon service is enabled and running
+  ansible.builtin.systemd_service:
+    name: sysmon
+    state: started
+    enabled: true

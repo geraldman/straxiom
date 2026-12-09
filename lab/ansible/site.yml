@@ -1,0 +1,14 @@
+---
+- name: Provision STRAXIOM Linux victim VMs
+  hosts: victim_linux
+  become: true
+  gather_facts: true
+
+  roles:
+    - role: base
+    - role: auditd
+      when: "'auditd' in (telemetry | default([]))"
+    - role: sysmon
+      when: "'sysmon_linux' in (telemetry | default([]))"
+    - role: wazuh_agent
+      when: "'wazuh_agent' in (telemetry | default([]))"

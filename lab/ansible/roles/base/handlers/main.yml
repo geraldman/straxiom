@@ -1,0 +1,14 @@
+---
+- name: restart chrony
+  ansible.builtin.systemd_service:
+    name: chrony
+    state: restarted
+  listen: restart chrony
+
+- name: Run straxiom-time-sync to step clock, rotate journal, and resync sensors
+  ansible.builtin.command:
+    cmd: systemctl start straxiom-time-sync.service
+  changed_when: true
+  listen:
+    - restart chrony
+    - run straxiom-time-sync
