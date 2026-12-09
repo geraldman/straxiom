@@ -1,0 +1,88 @@
+---
+- name: Check whether git and python3-yaml are already installed
+  ansible.builtin.command:
+    cmd: dpkg-query -W -f='${Status}\n' git python3-yaml
+  register: art_pkgs_check
+  changed_when: false
+  failed_when: false
+
+- name: Install git and python3-yaml for offline Atomic Red Team runner
+  ansible.builtin.apt:
+    name:
+      - git
+      - python3-yaml
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: >-
+    art_pkgs_check.rc != 0 or
+    ('not-installed' in (art_pkgs_check.stdout | default(''))) or
+    ('config-files' in (art_pkgs_check.stdout | default('')))
+
+- name: Check whether pinned Atomic Red Team commit marker exists
+  ansible.builtin.stat:
+    path: "{{ art_install_dir }}/.pinned-commit"
+  register: art_commit_stat
+
+- name: Read existing pinned Atomic Red Team commit marker
+  ansible.builtin.slurp:
+    src: "{{ art_install_dir }}/.pinned-commit"
+  register: art_commit_slurp
+  when: art_commit_stat.stat.exists
+
+- name: Decide whether pinned Atomic Red Team YAML subset must be fetched
+  ansible.builtin.set_fact:
+    art_needs_fetch: >-
+      {{
+        not art_commit_stat.stat.exists or
+        ((art_commit_slurp.content | b64decode | trim) != art_commit)
+      }}
+
+- name: Fetch pinned Atomic Red Team YAML and text helper subset via partial sparse checkout
+  ansible.builtin.shell: |
+    set -euo pipefail
+    stage="/tmp/straxiom-art-stage"
+    rm -rf "$stage"
+    mkdir -p "$stage"
+    git -C "$stage" init -q
+    git -C "$stage" remote add origin "{{ art_repo_url }}"
+    git -C "$stage" sparse-checkout init --no-cone
+    git -C "$stage" sparse-checkout set \
+      'LICENSE.txt' \
+      'atomics/T*/*.yaml' \
+      'atomics/T*/src/**/*.sh' \
+      'atomics/T*/src/**/*.py' \
+      'atomics/T*/src/**/*.c' \
+      'atomics/T*/src/**/*.txt' \
+      'atomics/T*/src/**/*.conf' \
+      'atomics/T*/src/**/*.service' \
+      'atomics/T*/src/**/Makefile'
+    git -C "$stage" fetch --depth 1 --filter=blob:none origin "{{ art_commit }}"
+    git -C "$stage" checkout -q --detach FETCH_HEAD
+    actual_commit="$(git -C "$stage" rev-parse HEAD)"
+    if [ "$actual_commit" != "{{ art_commit }}" ]; then
+      echo "Commit mismatch: expected {{ art_commit }}, got $actual_commit" >&2
+      rm -rf "$stage"
+      exit 1
+    fi
+    rm -rf "$stage/.git"
+    printf '%s\n' "$actual_commit" > "$stage/.pinned-commit"
+    rm -rf "{{ art_install_dir }}"
+    mv "$stage" "{{ art_install_dir }}"
+    chmod -R a+rX "{{ art_install_dir }}"
+  args:
+    executable: /bin/bash
+  when: art_needs_fetch | bool
+
+- name: Deploy offline Atomic Red Team runner script
+  ansible.builtin.copy:
+    src: straxiom-art
+    dest: /usr/local/bin/straxiom-art
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Verify offline Atomic Red Team runner self-check
+  ansible.builtin.command:
+    cmd: "/usr/local/bin/straxiom-art --art-dir {{ art_install_dir }} --self-check"
+  changed_when: false

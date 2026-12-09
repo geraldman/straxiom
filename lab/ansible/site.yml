@@ -12,3 +12,5 @@
       when: "'sysmon_linux' in (telemetry | default([]))"
     - role: wazuh_agent
       when: "'wazuh_agent' in (telemetry | default([]))"
+    - role: atomic_red_team
+      when: "'atomic_red_team' in (telemetry | default([]))"

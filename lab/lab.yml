@@ -43,6 +43,7 @@ devices:
       - auditd
       - sysmon_linux
       - wazuh_agent
+      - atomic_red_team
     enabled: true
 
   win-victim-01:

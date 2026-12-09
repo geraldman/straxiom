@@ -1,0 +1,188 @@
+---
+- name: Execute single offline Atomic Red Team test and write ground-truth label
+  hosts: victim_linux
+  gather_facts: true
+  become: false
+  vars:
+    post_run_flush_seconds: 15
+    max_clock_offset_ms: 100
+    art_timeout: 60
+    dry_run: false
+    check_prereqs: false
+    cleanup: false
+    allow_non_isolated: false
+    snapshot_name: "clean-phase3"
+    art_args: []
+
+  tasks:
+    - name: Validate playbook input variables
+      ansible.builtin.assert:
+        that:
+          - technique is defined
+          - (technique | string) is match('^T\d{4}(\.\d{3})?$')
+          - >-
+            (test_number is defined and test_number is not none and (test_number | string) != '') or
+            (test_guid is defined and test_guid is not none and (test_guid | string) != '')
+        fail_msg: "Provide technique (T#### or T####.###) and either test_number or test_guid."
+
+    - name: Verify victim has no internet route (D-010)
+      ansible.builtin.command:
+        cmd: ip route get 1.1.1.1
+      register: route_check
+      changed_when: false
+      failed_when: false
+      when: not (allow_non_isolated | bool)
+
+    - name: Fail closed if victim still has external routing (D-010)
+      ansible.builtin.assert:
+        that:
+          - route_check.rc != 0
+        fail_msg: "Refusing to run attack test on non-isolated victim (ip route get 1.1.1.1 succeeded)."
+      when: not (allow_non_isolated | bool)
+
+    - name: Check victim Chrony synchronization status (D-026)
+      ansible.builtin.command:
+        cmd: chronyc tracking
+      register: chrony_track
+      changed_when: false
+
+    - name: Parse Chrony System time offset in milliseconds
+      ansible.builtin.set_fact:
+        chrony_offset_match: >-
+          {{
+            chrony_track.stdout
+            | regex_search('System time\s*:\s*([0-9.eE+-]+)\s+seconds', '\1')
+          }}
+
+    - name: Assert victim clock is synchronized within threshold (D-026)
+      ansible.builtin.assert:
+        that:
+          - "'Not synchronised' not in chrony_track.stdout"
+          - chrony_offset_match is sequence
+          - (chrony_offset_match | length) > 0
+          - (chrony_offset_match | first | float * 1000.0) <= (max_clock_offset_ms | float)
+        fail_msg: >-
+          Victim Chrony clock offset exceeds {{ max_clock_offset_ms }} ms or is unsynchronised:
+          {{ chrony_track.stdout }}
+
+    - name: Compute numeric Chrony offset in milliseconds
+      ansible.builtin.set_fact:
+        chrony_offset_ms: "{{ ((chrony_offset_match | first | float) * 1000.0) | round(3) | float }}"
+
+    - name: Build straxiom-art command argv list
+      ansible.builtin.set_fact:
+        art_argv: >-
+          {{
+            ['/usr/local/bin/straxiom-art', 'run', technique | string]
+            + (
+                ['--test', (test_number | string)]
+                if (test_number is defined and test_number is not none and (test_number | string) != '')
+                else ['--guid', (test_guid | string)]
+              )
+            + ((art_args | default([])) | map('regex_replace', '^', '--arg=') | list)
+            + ['--timeout', (art_timeout | int | string)]
+            + (['--dry-run'] if (dry_run | bool) else [])
+            + (['--check-prereqs'] if (check_prereqs | bool) else [])
+            + (['--cleanup'] if (cleanup | bool) else [])
+          }}
+
+    - name: Run Atomic Red Team test via straxiom-art
+      ansible.builtin.command:
+        argv: "{{ art_argv }}"
+      register: art_run
+      changed_when: not (dry_run | bool)
+      failed_when: art_run.rc not in [0, 1]
+
+    - name: Parse straxiom-art JSON output
+      ansible.builtin.set_fact:
+        art_result: "{{ art_run.stdout | from_json }}"
+
+    - name: Wait for telemetry flush to Stack and OpenObserve before revert
+      ansible.builtin.pause:
+        seconds: "{{ post_run_flush_seconds | int }}"
+      when:
+        - not (dry_run | bool)
+        - (post_run_flush_seconds | int) > 0
+
+    - name: Capture UTC flush completion timestamp on Stack
+      ansible.builtin.command:
+        cmd: date -u +%Y-%m-%dT%H:%M:%S.%3NZ
+      delegate_to: localhost
+      register: flush_ts
+      changed_when: false
+
+    - name: Prepare ground-truth label paths and payload
+      ansible.builtin.set_fact:
+        labels_dir: "{{ (playbook_dir ~ '/../..') | realpath }}/eval/labels/runs"
+        attack_run_id: >-
+          {{
+            run_id
+            | default(
+                (art_result.start_utc | regex_replace('[-:.]', ''))
+                ~ '-' ~ art_result.technique_id
+                ~ '-t' ~ (art_result.test_number | string)
+              )
+          }}
+
+    - name: Assemble ground-truth label record
+      ansible.builtin.set_fact:
+        label_payload: >-
+          {{
+            {
+              'run_id': attack_run_id,
+              'label': 'attack',
+              'technique_id': art_result.technique_id,
+              'display_name': art_result.display_name,
+              'test_number': art_result.test_number | int,
+              'test_guid': art_result.test_guid,
+              'test_name': art_result.test_name,
+              'host': inventory_hostname,
+              'vm_name': vm_name | default(inventory_hostname),
+              'victim_ip': ansible_host,
+              'start_utc': art_result.start_utc,
+              'end_utc': art_result.end_utc,
+              'flush_end_utc': (flush_ts.stdout | trim),
+              'os_release': art_result.os_release,
+              'kernel': art_result.kernel,
+              'art_commit': art_result.art_commit,
+              'chrony_offset_ms': chrony_offset_ms | float,
+              'isolated': not (allow_non_isolated | bool),
+              'elevation_required': art_result.elevation_required | bool,
+              'effective_user': art_result.effective_user,
+              'dry_run': art_result.dry_run | bool,
+              'exit_code': art_result.exit_code | int,
+              'timed_out': art_result.timed_out | bool,
+              'snapshot_name': snapshot_name,
+              'resolved_args': art_result.resolved_args,
+              'stdout': art_result.stdout,
+              'stderr': art_result.stderr
+            }
+            | combine({'cleanup_exit_code': art_result.cleanup_exit_code} if ('cleanup_exit_code' in art_result) else {})
+          }}
+        label_path: "{{ labels_dir }}/{{ attack_run_id }}.json"
+
+    - name: Ensure eval/labels/runs directory exists on Stack
+      ansible.builtin.file:
+        path: "{{ labels_dir }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+
+    - name: Write ground-truth label JSON on Stack
+      ansible.builtin.copy:
+        content: "{{ label_payload | to_nice_json(indent=2) }}\n"
+        dest: "{{ label_path }}"
+        mode: "0644"
+      delegate_to: localhost
+
+    - name: Print ground-truth label file path
+      ansible.builtin.debug:
+        msg: "STRAXIOM_LABEL_PATH={{ label_path }}"
+
+    - name: Fail playbook if Atomic Red Team command exited non-zero
+      ansible.builtin.fail:
+        msg: >-
+          Atomic test {{ art_result.technique_id }} #{{ art_result.test_number }}
+          failed (exit_code={{ art_result.exit_code }}, timed_out={{ art_result.timed_out }}).
+          Stderr: {{ art_result.stderr }}
+      when: (art_result.exit_code | int) != 0

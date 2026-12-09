@@ -1,0 +1,529 @@
+#!/usr/bin/env python3
+"""Offline Atomic Red Team YAML runner for STRAXIOM Linux victims."""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import getpass
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import socket
+import subprocess
+import sys
+from typing import Any
+
+try:
+    import yaml
+except ImportError:  # pragma: no cover - verified by --self-check
+    yaml = None  # type: ignore[assignment]
+
+TECHNIQUE_RE = re.compile(r"^T\d{4}(?:\.\d{3})?$")
+PLACEHOLDER_RE = re.compile(r"#\{([^}]+)\}")
+ATOMICS_PATH_RE = re.compile(
+    r"#\{PathToAtomicsFolder\}|\$\{?PathToAtomicsFolder\}?|\bPathToAtomicsFolder\b"
+)
+SUPPORTED_EXECUTORS = ("sh", "bash")
+MAX_OUTPUT_CHARS = 2000
+DEFAULT_ART_DIR = "/opt/atomic-red-team"
+
+
+class ValidationError(Exception):
+    """Raised on invalid CLI arguments, schema errors, or unsupported tests."""
+
+
+def utc_now_ms() -> str:
+    """Return current UTC timestamp formatted to millisecond precision."""
+    now = datetime.now(timezone.utc)
+    return now.strftime("%Y-%m-%dT%H:%M:%S.") + f"{now.microsecond // 1000:03d}Z"
+
+
+def truncate_output(raw: str | bytes | None, limit: int = MAX_OUTPUT_CHARS) -> str:
+    """Decode and cap command output so label payloads stay bounded."""
+    if raw is None:
+        return ""
+    text = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else raw
+    if len(text) <= limit:
+        return text
+    suffix = "\n...[truncated]"
+    return text[: max(0, limit - len(suffix))] + suffix
+
+
+def validate_technique_id(technique: str) -> str:
+    """Reject non-ATT&CK technique strings to prevent path traversal."""
+    cleaned = technique.strip()
+    if not TECHNIQUE_RE.match(cleaned):
+        raise ValidationError(
+            f"Invalid technique ID '{technique}': expected T#### or T####.###."
+        )
+    return cleaned
+
+
+def read_os_release() -> str:
+    """Read PRETTY_NAME from /etc/os-release with cross-platform fallback."""
+    os_release_path = Path("/etc/os-release")
+    if os_release_path.is_file():
+        for line in os_release_path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.startswith("PRETTY_NAME="):
+                val = line.partition("=")[2].strip()
+                if (val.startswith('"') and val.endswith('"')) or (
+                    val.startswith("'") and val.endswith("'")
+                ):
+                    val = val[1:-1]
+                return val
+    return f"{platform.system()} {platform.release()}"
+
+
+def read_pinned_commit(art_dir: Path) -> str:
+    """Read the provisioned Atomic Red Team commit hash if present."""
+    commit_file = art_dir / ".pinned-commit"
+    if commit_file.is_file():
+        val = commit_file.read_text(encoding="utf-8", errors="replace").strip()
+        if val:
+            return val
+    return "unknown"
+
+
+def load_technique_yaml(art_dir: Path, technique: str) -> dict[str, Any]:
+    """Load and minimally validate an Atomic Red Team technique YAML."""
+    if yaml is None:
+        raise ValidationError("PyYAML (python3-yaml) is not installed.")
+    tid = validate_technique_id(technique)
+    yaml_path = art_dir / "atomics" / tid / f"{tid}.yaml"
+    if not yaml_path.is_file():
+        raise ValidationError(f"Technique YAML not found: {yaml_path}")
+    data = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("atomic_tests"), list):
+        raise ValidationError(f"Malformed technique YAML in {yaml_path}")
+    return data
+
+
+def is_linux_supported(test: dict[str, Any]) -> bool:
+    """Return True if the test declares Linux as a supported platform."""
+    platforms = test.get("supported_platforms") or []
+    return any(str(p).strip().lower() == "linux" for p in platforms)
+
+
+def validate_linux_test(test: dict[str, Any]) -> dict[str, Any]:
+    """Ensure a test targets Linux and uses a supported shell executor."""
+    if not is_linux_supported(test):
+        platforms = test.get("supported_platforms") or []
+        raise ValidationError(
+            f"Test '{test.get('name', '?')}' does not support linux (platforms: {platforms})."
+        )
+    executor = test.get("executor")
+    if not isinstance(executor, dict):
+        raise ValidationError(f"Test '{test.get('name', '?')}' has no executor block.")
+    exec_name = str(executor.get("name", "")).strip().lower()
+    if exec_name not in SUPPORTED_EXECUTORS:
+        raise ValidationError(
+            f"Unsupported executor '{exec_name}' for '{test.get('name', '?')}'; "
+            f"only {SUPPORTED_EXECUTORS} are supported offline."
+        )
+    command = executor.get("command")
+    if not isinstance(command, str) or not command.strip():
+        raise ValidationError(f"Test '{test.get('name', '?')}' has an empty executor command.")
+    return executor
+
+
+def select_test(
+    data: dict[str, Any], test_number: int | None, guid: str | None
+) -> tuple[int, dict[str, Any]]:
+    """Locate a single atomic test by 1-based test_number or auto_generated_guid."""
+    tests = data.get("atomic_tests", [])
+    if test_number is not None:
+        if test_number < 1 or test_number > len(tests):
+            raise ValidationError(
+                f"Test number {test_number} out of range (1..{len(tests)})."
+            )
+        return test_number, tests[test_number - 1]
+    if guid is not None:
+        target = guid.strip().lower()
+        for idx, test in enumerate(tests, start=1):
+            if str(test.get("auto_generated_guid", "")).strip().lower() == target:
+                return idx, test
+        raise ValidationError(f"No test with GUID '{guid}' found.")
+    raise ValidationError("Either --test or --guid must be specified.")
+
+
+def parse_arg_overrides(raw_args: list[str]) -> dict[str, str]:
+    """Parse repeatable key=value overrides from CLI flags."""
+    overrides: dict[str, str] = {}
+    for item in raw_args:
+        if "=" not in item:
+            raise ValidationError(f"Invalid --arg '{item}': expected key=value.")
+        key, val = item.split("=", 1)
+        key = key.strip()
+        if not key:
+            raise ValidationError(f"Invalid --arg '{item}': empty key.")
+        overrides[key] = val
+    return overrides
+
+
+def expand_atomics_path(text: str, art_dir: Path) -> str:
+    """Expand PathToAtomicsFolder tokens (bare, $var, ${var}, #{var}) to <art_dir>/atomics."""
+    atomics_dir = (art_dir / "atomics").as_posix()
+    return ATOMICS_PATH_RE.sub(lambda _m: atomics_dir, text)
+
+
+def resolve_arguments(
+    test: dict[str, Any], overrides: dict[str, str], art_dir: Path
+) -> dict[str, str]:
+    """Resolve input_arguments defaults and CLI overrides; reject unknown keys."""
+    input_args = test.get("input_arguments") or {}
+    if not isinstance(input_args, dict):
+        raise ValidationError("Malformed input_arguments block in test YAML.")
+
+    unknown = sorted(set(overrides.keys()) - set(input_args.keys()))
+    if unknown:
+        raise ValidationError(
+            f"Unknown --arg key(s) for test '{test.get('name', '?')}': {unknown}"
+        )
+
+    resolved: dict[str, str] = {}
+    for key, spec in input_args.items():
+        if key in overrides:
+            raw_val = overrides[key]
+        else:
+            default_val = spec.get("default") if isinstance(spec, dict) else spec
+            raw_val = "" if default_val is None else str(default_val)
+        resolved[key] = expand_atomics_path(raw_val, art_dir)
+    return resolved
+
+
+def render_command(template: str, resolved_args: dict[str, str], art_dir: Path) -> str:
+    """Expand PathToAtomicsFolder and #{key} placeholders; fail closed on leftovers."""
+    rendered = expand_atomics_path(template, art_dir)
+
+    def _replace(match: re.Match[str]) -> str:
+        key = match.group(1)
+        if key not in resolved_args:
+            raise ValidationError(f"Unresolved placeholder '#{{{key}}}' in command.")
+        return resolved_args[key]
+
+    rendered = PLACEHOLDER_RE.sub(_replace, rendered)
+    rendered = expand_atomics_path(rendered, art_dir)
+    leftover = PLACEHOLDER_RE.search(rendered)
+    if leftover:
+        raise ValidationError(f"Unresolved placeholder '#{{{leftover.group(1)}}}' in command.")
+    return rendered
+
+
+def is_elevation_required(test: dict[str, Any], executor: dict[str, Any]) -> bool:
+    """Return True only when the test explicitly requests root privileges."""
+    raw = executor.get("elevation_required", test.get("elevation_required", False))
+    if isinstance(raw, bool):
+        return raw
+    return str(raw).strip().lower() == "true"
+
+
+def build_shell_argv(
+    exec_name: str, command: str, elevation_required: bool, euid: int | None = None
+) -> list[str]:
+    """Construct shell invocation argv, using sudo -n only when required and non-root."""
+    shell_path = "/bin/bash" if exec_name == "bash" else "/bin/sh"
+    argv = [shell_path, "-c", command]
+    current_euid = getattr(os, "geteuid", lambda: 1000)() if euid is None else euid
+    if elevation_required and current_euid != 0:
+        return ["sudo", "-n"] + argv
+    return argv
+
+
+def run_shell_command(
+    exec_name: str, command: str, elevation_required: bool, timeout: int
+) -> tuple[int, bool, str, str]:
+    """Execute a rendered shell command and return (exit_code, timed_out, stdout, stderr)."""
+    argv = build_shell_argv(exec_name, command, elevation_required)
+    try:
+        proc = subprocess.run(
+            argv,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        return (
+            proc.returncode,
+            False,
+            truncate_output(proc.stdout),
+            truncate_output(proc.stderr),
+        )
+    except subprocess.TimeoutExpired as exc:
+        return (
+            124,
+            True,
+            truncate_output(exc.stdout),
+            truncate_output(exc.stderr),
+        )
+
+
+def check_prerequisites(
+    test: dict[str, Any],
+    default_exec: str,
+    resolved_args: dict[str, str],
+    art_dir: Path,
+    elevation_required: bool,
+    timeout: int,
+) -> None:
+    """Verify dependency prereq_command checks without ever running get_prereq_command."""
+    deps = test.get("dependencies") or []
+    if not deps:
+        return
+    dep_exec = str(test.get("dependency_executor_name") or default_exec).strip().lower()
+    if dep_exec not in SUPPORTED_EXECUTORS:
+        raise ValidationError(
+            f"Unsupported dependency_executor_name '{dep_exec}' for prereq check."
+        )
+    for idx, dep in enumerate(deps, start=1):
+        if not isinstance(dep, dict):
+            continue
+        prereq_tpl = dep.get("prereq_command")
+        if not isinstance(prereq_tpl, str) or not prereq_tpl.strip():
+            continue
+        prereq_cmd = render_command(prereq_tpl, resolved_args, art_dir)
+        rc, timed_out, _out, err = run_shell_command(
+            dep_exec, prereq_cmd, elevation_required, timeout
+        )
+        if timed_out or rc != 0:
+            desc = str(dep.get("description", f"dependency #{idx}")).strip()
+            raise ValidationError(
+                f"Prerequisite check failed ({desc}, rc={rc}): {err or 'unmet offline'}"
+            )
+
+
+def cmd_self_check(art_dir: Path) -> int:
+    """Verify PyYAML availability, pinned commit file, and local technique YAMLs."""
+    errors: list[str] = []
+    if yaml is None:
+        errors.append("PyYAML (yaml) could not be imported.")
+    commit_file = art_dir / ".pinned-commit"
+    pinned_commit = None
+    if not commit_file.is_file():
+        errors.append(f"Missing pinned commit file: {commit_file}")
+    else:
+        pinned_commit = commit_file.read_text(encoding="utf-8", errors="replace").strip()
+        if not pinned_commit:
+            errors.append(f"Empty pinned commit file: {commit_file}")
+
+    atomics_dir = art_dir / "atomics"
+    yaml_count = 0
+    if not atomics_dir.is_dir():
+        errors.append(f"Missing atomics directory: {atomics_dir}")
+    else:
+        yaml_count = sum(1 for _ in atomics_dir.glob("T*/T*.yaml"))
+        if yaml_count == 0:
+            errors.append(f"No technique YAML files found under {atomics_dir}")
+
+    payload = {
+        "ok": len(errors) == 0,
+        "art_dir": str(art_dir),
+        "pyyaml_version": getattr(yaml, "__version__", None),
+        "pinned_commit": pinned_commit,
+        "technique_yaml_count": yaml_count,
+        "errors": errors,
+    }
+    print(json.dumps(payload, indent=2))
+    return 0 if payload["ok"] else 1
+
+
+def cmd_list(art_dir: Path, technique: str) -> int:
+    """List Linux-supported tests for a technique as JSON."""
+    data = load_technique_yaml(art_dir, technique)
+    results: list[dict[str, Any]] = []
+    for idx, test in enumerate(data.get("atomic_tests", []), start=1):
+        if not isinstance(test, dict) or not is_linux_supported(test):
+            continue
+        executor = test.get("executor") if isinstance(test.get("executor"), dict) else {}
+        exec_name = str(executor.get("name", "")).strip().lower()
+        results.append(
+            {
+                "test_number": idx,
+                "guid": test.get("auto_generated_guid"),
+                "name": test.get("name"),
+                "executor": exec_name,
+                "supported": exec_name in SUPPORTED_EXECUTORS,
+                "elevation_required": is_elevation_required(test, executor),
+                "input_arguments": sorted((test.get("input_arguments") or {}).keys()),
+            }
+        )
+    print(
+        json.dumps(
+            {
+                "technique_id": data.get("attack_technique", validate_technique_id(technique)),
+                "display_name": data.get("display_name", ""),
+                "linux_tests": results,
+            },
+            indent=2,
+        )
+    )
+    return 0
+
+
+def cmd_run(args: argparse.Namespace, art_dir: Path) -> int:
+    """Validate, optionally execute, and report one Linux Atomic test as JSON."""
+    data = load_technique_yaml(art_dir, args.technique)
+    test_number, test = select_test(data, args.test, args.guid)
+    executor = validate_linux_test(test)
+    exec_name = str(executor.get("name", "")).strip().lower()
+    elevation = is_elevation_required(test, executor)
+    overrides = parse_arg_overrides(args.arg or [])
+    resolved_args = resolve_arguments(test, overrides, art_dir)
+
+    command = render_command(str(executor["command"]), resolved_args, art_dir)
+    cleanup_tpl = executor.get("cleanup_command")
+    cleanup_cmd = (
+        render_command(cleanup_tpl, resolved_args, art_dir)
+        if isinstance(cleanup_tpl, str) and cleanup_tpl.strip()
+        else None
+    )
+
+    if args.check_prereqs and not args.dry_run:
+        check_prerequisites(test, exec_name, resolved_args, art_dir, elevation, args.timeout)
+
+    current_euid = getattr(os, "geteuid", lambda: 1000)()
+    effective_user = "root" if (elevation or current_euid == 0) else getpass.getuser()
+
+    start_utc = utc_now_ms()
+    if args.dry_run:
+        exit_code = 0
+        timed_out = False
+        stdout = ""
+        stderr = ""
+        end_utc = start_utc
+        cleanup_exit_code = None
+    else:
+        exit_code, timed_out, stdout, stderr = run_shell_command(
+            exec_name, command, elevation, args.timeout
+        )
+        end_utc = utc_now_ms()
+        cleanup_exit_code = None
+        if args.cleanup and cleanup_cmd is not None:
+            cleanup_exit_code, _cto, _cout, _cerr = run_shell_command(
+                exec_name, cleanup_cmd, elevation, args.timeout
+            )
+
+    result: dict[str, Any] = {
+        "art_commit": read_pinned_commit(art_dir),
+        "technique_id": str(data.get("attack_technique", validate_technique_id(args.technique))),
+        "display_name": str(data.get("display_name", "")),
+        "test_number": test_number,
+        "test_guid": str(test.get("auto_generated_guid", "")),
+        "test_name": str(test.get("name", "")),
+        "executor": exec_name,
+        "elevation_required": elevation,
+        "effective_user": effective_user,
+        "hostname": socket.gethostname(),
+        "os_release": read_os_release(),
+        "kernel": platform.release(),
+        "dry_run": bool(args.dry_run),
+        "exit_code": exit_code,
+        "timed_out": timed_out,
+        "start_utc": start_utc,
+        "end_utc": end_utc,
+        "resolved_args": resolved_args,
+        "stdout": stdout,
+        "stderr": stderr,
+    }
+    if args.cleanup:
+        result["cleanup_exit_code"] = cleanup_exit_code
+    if args.dry_run:
+        result["rendered_command"] = command
+
+    print(json.dumps(result, indent=2))
+    return 0 if exit_code == 0 else 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Build CLI argument parser."""
+    shared = argparse.ArgumentParser(add_help=False)
+    shared.add_argument(
+        "--art-dir",
+        default=argparse.SUPPRESS,
+        help=f"Path to pinned atomic-red-team directory (default: {DEFAULT_ART_DIR})",
+    )
+
+    parser = argparse.ArgumentParser(
+        prog="straxiom-art",
+        description="Lightweight offline Atomic Red Team YAML runner for STRAXIOM.",
+    )
+    parser.add_argument(
+        "--art-dir",
+        default=DEFAULT_ART_DIR,
+        help=f"Path to pinned atomic-red-team directory (default: {DEFAULT_ART_DIR})",
+    )
+    parser.add_argument(
+        "--self-check",
+        action="store_true",
+        help="Verify PyYAML, .pinned-commit, and technique YAMLs, then exit.",
+    )
+
+    subparsers = parser.add_subparsers(dest="subcommand")
+
+    p_list = subparsers.add_parser(
+        "list", parents=[shared], help="List Linux tests for an ATT&CK technique."
+    )
+    p_list.add_argument("technique", help="MITRE ATT&CK ID (e.g. T1053.003)")
+
+    p_run = subparsers.add_parser(
+        "run", parents=[shared], help="Run a single Linux Atomic Red Team test."
+    )
+    p_run.add_argument("technique", help="MITRE ATT&CK ID (e.g. T1053.003)")
+    selector = p_run.add_mutually_exclusive_group(required=True)
+    selector.add_argument("--test", type=int, help="1-based test number from the technique YAML")
+    selector.add_argument("--guid", help="auto_generated_guid of the test")
+    p_run.add_argument(
+        "--arg",
+        action="append",
+        default=[],
+        help="Override input_argument as key=value (repeatable)",
+    )
+    p_run.add_argument(
+        "--check-prereqs",
+        action="store_true",
+        help="Run prereq_command checks and fail closed if unmet",
+    )
+    p_run.add_argument(
+        "--cleanup",
+        action="store_true",
+        help="Execute cleanup_command after the attack test",
+    )
+    p_run.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and render command without executing it",
+    )
+    p_run.add_argument(
+        "--timeout",
+        type=int,
+        default=60,
+        help="Execution timeout in seconds (default: 60)",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Entrypoint for straxiom-art CLI."""
+    parser = build_parser()
+    try:
+        args = parser.parse_args(argv)
+        art_dir = Path(args.art_dir)
+        if args.self_check:
+            return cmd_self_check(art_dir)
+        if args.subcommand == "list":
+            return cmd_list(art_dir, args.technique)
+        if args.subcommand == "run":
+            if args.timeout <= 0:
+                raise ValidationError("--timeout must be a positive integer.")
+            return cmd_run(args, art_dir)
+        parser.print_help(sys.stderr)
+        return 2
+    except ValidationError as exc:
+        print(json.dumps({"error": str(exc)}), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

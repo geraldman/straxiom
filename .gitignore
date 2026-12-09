@@ -21,3 +21,5 @@ __pycache__/
 brief/
 graphify-out/
 .graphifyignore
+# Run artifacts
+eval/labels/runs/

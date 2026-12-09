@@ -1,0 +1,4 @@
+---
+art_repo_url: "https://github.com/redcanaryco/atomic-red-team.git"
+art_commit: "a0e3f9bc69fed2fd711bd1f1aa87a40c33482fe6"
+art_install_dir: "/opt/atomic-red-team"
