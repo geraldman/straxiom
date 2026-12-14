@@ -8,7 +8,7 @@ STRAXIOM assumes **the monitored Linux endpoint (`192.168.100.21`) is compromise
 
 - **Attacker controls:** any log field bytes influenced by endpoint execution or network traffic — usernames, hostnames, command lines, filenames, URLs, DNS names, and HTTP bodies — as well as external feed descriptions before filtering.
 - **Attacker does not control:** the Stack VM OS (`192.168.100.10`), Docker daemon/network plane, Wazuh manager ruleset, OpenObserve root credentials, PostgreSQL, Model Gateway API keys, or the human analyst's approval action.
-- **Core thesis:** an LLM triage agent that reads attacker-controlled log fields and holds query tools is itself an attack surface.
+- **Core thesis (`D-043`):** static rules miss novel attacks while UEBA floods L2 with unusual benign alerts, so SOCs put an LLM triage agent in front of L2 to resolve context; because that agent reads attacker-controlled log fields and holds query tools, it is itself an attack surface.
 
 ## 2. Data-Flow Diagram & Trust Boundaries
 

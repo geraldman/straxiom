@@ -4,7 +4,7 @@ Agentic SOC with agent red-teaming. Aligned with project brief v1.2 (2026-11-05)
 
 ## Thesis
 
-SOC teams are adopting LLM agents to triage alerts. But an agent that reads attacker-controlled log content and holds query tools is itself an attack surface. STRAXIOM builds a small agentic SOC on open tooling, then attacks it, hardens it, and measures the result.
+Static rules miss novel attacks while UEBA floods L2 with unusual benign alerts, so SOCs put an LLM triage agent in front of L2 to resolve context. Because that agent reads attacker-controlled logs and holds query tools, STRAXIOM builds the Sigma + UEBA + LLM triage pipeline, red-teams it across five attack categories, and proves how layered deterministic defenses (D0–D5) cut attack success without breaking benign triage utility (`D-043`).
 
 ## What gets built
 

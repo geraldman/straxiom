@@ -87,12 +87,12 @@ The committed decision log overrides the brief where they disagree, because the 
 Update this block at the end of every session.
 
 ```
-Date: 2026-12-04 (target end date extended to 2027-01-06 per D-033; ~28 working days remain at 6 days/week)
-Phase: Phase 2 complete — ready for Phase 3 (Victim Lab as Code: Vagrant + Ansible). Stack VM (4608 MB, 3 vCPUs, 25 GB, manual+Compose) and Linux victim (straxiom-victim-linux-1, 2048 MB, 2 vCPUs, Vagrant+Ansible in Ph 3) run isolated on host-only 192.168.100.0/24 with Chrony synced (< 1 ms offset).
-Last completed (2026-12-04): Verified D-029 (`o2oi_` ingest-only token: ingest=200, `_search`=401, `streams`=401; `d029-verify` live in `wazuh_alerts`; zero root password in Vector env) + Compose `restart: unless-stopped` & Postgres healthcheck; logged D-039 (stay on VirtualBox, Stack VM Ansible control node `C1`), D-040 (Postgres 17.11 case store), and D-041 (no STRAXIOM acronym expansion); wrote Threat Model v0 (`docs/threat-model.md`) and `README.md`; updated `lab/versions.yml`.
+Date: 2026-12-14 (target end date 2027-01-06 per D-033; ~20 working days remain at 6 days/week)
+Phase: Phase 3 complete — ready for Phase 4 (Normalized ECS Pipeline — Gate 2). Stack VM (4608 MB, 3 vCPUs, 25 GB, manual+Compose) and disposable Linux victim (straxiom-vagrant-victim-01, 2048 MB, 2 vCPUs, Vagrant+Ansible, clean-phase3 snapshot UUID 83f34009-032e-4a4d-822b-4dba8f111536) run isolated on host-only 192.168.100.0/24 with Chrony synced (< 1 ms offset).
+Last completed (2026-12-14): Completed Phase 3 end-to-end verification and clean rebuild proof (`vagrant destroy -f` -> `lab/preflight.ps1` -> `vagrant up` -> `site.yml` Run 1 `ok=52 changed=31 failed=0` -> `lab/isolate-victim.ps1` -> offline `site.yml` Run 2 idempotency `ok=40 changed=0 failed=0`). Caught and permanently fixed Wazuh duplicate agent-name rejection on rapid Vagrant rebuilds by adding `<auth><force>` (`key_mismatch=yes`, `disconnected_time enabled="no"`, `after_registration_time=0`) in `lab/wazuh/ossec.conf` (auto-enrollment verified). Verified `straxiom-time-sync.service` firing automatically on cold boot (`0/SUCCESS`, `0.0001 ms` Chrony offset). Verified `lab/run-attack.ps1` dry-run + live `T1082 #8` pre- and post-rebuild: ground-truth label JSON written on Stack (`20261214T064440514Z-T1082-t8.json`), 4 matching Sysmon `EventID 1` hits in OpenObserve `sysmon_raw` within 7 ms of `start_utc`, and automatic `clean-phase3` snapshot revert. Logged `D-043` (combined L1->L2 triage + adversarial red-team thesis) and updated `docs/scope.md`, `README.md`, and `docs/threat-model.md`.
 Blockers: none.
-Open: Phase 0 minor leftovers (stack VM clipboard/DnD/port 2222 audit, log DNS fix + clean-os-baseline + parking storage tool rows, D-011 path drift, Sysmon Event 4 status note); Decision F / gateway egress allowlist (Phase 7); Wazuh `archives.json` logrotate/retention cap before Phase 6–9 long runs.
-Next: 1) Commit `lab/versions.yml` + `CLAUDE.md` (if not yet committed with Phase 2 docs), 2) Phase 3 Step 1: install & pin Vagrant on host + Ansible (`pipx`) on Stack VM, 3) Build `lab/lab.yml`, Victim `Vagrantfile`, and Ansible roles (`base`, `sysmon`, `auditd`, `wazuh_agent`, `atomic_red_team`).
+Open: Commit today's changes (`lab/run-attack.ps1`, `lab/wazuh/ossec.conf`, `docs/decisions.md`, `docs/scope.md`, `docs/threat-model.md`, `README.md`, `CLAUDE.md`) and `git pull` on Stack VM; retire old powered-off manual victim `straxiom-victim-linux-1` whenever ready; Phase 0 minor leftovers (stack VM clipboard/DnD/port 2222 audit, unlogged early rows, D-011 path drift); Decision F / gateway egress allowlist (Phase 7); Wazuh `archives.json` logrotate/retention cap before Phase 6–9 long runs.
+Next: 1) Review and commit Phase 3 close-out + D-043 changes and `git pull` on Stack VM, 2) Start Phase 4 (Gate 2): write `docs/schema.md` (minimal ECS subset), build Vector VRL XML/JSON -> ECS transforms, add `vector test` unit tests in CI, 3) Verify an Atomic Red Team run on the rebuilt victim produces a normalized ECS event in OpenObserve.
 ```
 </current_status>
 
@@ -118,7 +118,7 @@ Each rule has a reason. Teach the reason when a rule comes up, because the engin
 <decision_log_rules>
 `docs/decisions.md` is append-only. Never rewrite an old row. To change a decision, add a new row that supersedes it. Columns: ID, Date (when decided), Decision (from D-021 on, include "Options considered"), Reason, Affects (brief sections), Reversible by. Propose rows in chat, and write them to the file only after the engineer agrees.
 
-The log runs to D-041, so the next free ID is D-042. The brief patches used their own numbering, which does not match the log. Use the log's IDs, never the brief's. Status of the brief's draft rows:
+The log runs to D-043, so the next free ID is D-044. The brief patches used their own numbering, which does not match the log. Use the log's IDs, never the brief's. Status of the brief's draft rows:
 
 - Already covered: v1.3 D-020 (= D-020), v1.3 D-021 (logged as D-023), v1.4 D-022 (duplicates D-019), v1.4 D-023 (declined by D-021), v1.4 D-026 (`docker` group trade-off, settled by D-027).
 - Not logged yet: v1.3 D-019 (`clean-os-baseline` snapshot), v1.4 D-024 (pin all images; followed as a hard rule but not logged), v1.4 D-025 (DNS fix record).
