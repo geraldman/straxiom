@@ -166,11 +166,10 @@ $bashScript = @"
 set -euo pipefail
 export PATH="`$HOME/.local/bin:`$PATH"
 repo_dir='$safeRepo'
-if [ "`$repo_dir" = "~" ]; then
-  repo_dir="`$HOME"
-elif [ "`${repo_dir#~/}" != "`$repo_dir" ]; then
-  repo_dir="`$HOME/`${repo_dir#~/}"
-fi
+case "`$repo_dir" in
+  '~') repo_dir="`$HOME" ;;
+  '~/'*) repo_dir="`$HOME/`${repo_dir#\~/}" ;;
+esac
 cd "`$repo_dir/lab/ansible"
 tmpvars=`$(mktemp /tmp/straxiom-attack-vars.XXXXXX.json)
 trap 'rm -f "`$tmpvars"' EXIT
