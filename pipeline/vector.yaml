@@ -43,6 +43,504 @@ transforms:
         t, terr = parse_regex(raw_log, r'SystemTime="(?P<sysmon_time>[^"]+)"')
         if terr == null { .sysmon_time = t.sysmon_time }
       }
+  ecs_sysmon:
+    type: remap
+    inputs: [sysmon_only]
+    source: |
+      src = .
+      ecs = { "version": "8.11" }
+      event = {
+        "dataset": "sysmon.linux",
+        "kind": "event",
+        "category": "host",
+        "action": "sysmon_event",
+      }
+      observer = { "product": "sysmon-linux" }
+      agent = {}
+      host = {}
+      user = {}
+      process = {}
+      process_hash = {}
+      process_parent = {}
+      file = {}
+      source_net = {}
+      dest_net = {}
+      network = {}
+      threat_technique = {}
+      ts = ""
+
+      aid = string(src.agent.id) ?? ""
+      if aid != "" { agent.id = aid }
+      aname = string(src.agent.name) ?? ""
+      if aname != "" {
+        agent.name = aname
+        host.name = aname
+      }
+      aip = string(src.agent.ip) ?? ""
+      if aip != "" { host.ip = aip }
+
+      raw_log = string(src.full_log) ?? ""
+      if raw_log != "" {
+        event.original = raw_log
+
+        t, terr = parse_regex(raw_log, r'SystemTime="(?P<v>[^"]+)"')
+        if terr == null {
+          tv = string(t.v) ?? ""
+          if tv != "" { ts = tv }
+        }
+
+        if aname == "" {
+          c, cerr = parse_regex(raw_log, r'<Computer>(?P<v>[^<]+)</Computer>')
+          if cerr == null {
+            cv = string(c.v) ?? ""
+            if cv != "" { host.name = cv }
+          }
+        }
+
+        eid_m, eid_err = parse_regex(raw_log, r'<EventID>(?P<v>\d+)</EventID>')
+        if eid_err == null {
+          eid = string(eid_m.v) ?? ""
+          if eid != "" {
+            event.code = eid
+            if eid == "1" {
+              event.category = "process"
+              event.action = "process_started"
+            } else if eid == "3" {
+              event.category = "network"
+              event.action = "network_connection"
+            } else if eid == "11" {
+              event.category = "file"
+              event.action = "file_created"
+            } else if eid == "4" {
+              event.category = "host"
+              event.action = "service_state_changed"
+            } else if eid == "100" {
+              event.category = "host"
+              event.action = "sysmon_error"
+            } else {
+              event.category = "host"
+              event.action = "sysmon_event"
+            }
+          }
+        }
+
+        # Extract <Data Name="..."> via [^<]* so XML-escaped attacker bytes cannot spoof tags.
+        # Unescape &amp; last so double-encoded entities (e.g. &amp;lt;) never double-decode.
+        m, err = parse_regex(raw_log, r'<Data Name="User">(?P<v>[^<]*)</Data>')
+        if err == null {
+          v = string(m.v) ?? ""
+          v = replace(v, "&quot;", "\"")
+          v = replace(v, "&apos;", "'")
+          v = replace(v, "&lt;", "<")
+          v = replace(v, "&gt;", ">")
+          v = replace(v, "&amp;", "&")
+          if v != "" && v != "-" { user.name = v }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="ProcessId">(?P<v>[^<]*)</Data>')
+        if err == null {
+          pid, ierr = to_int(m.v)
+          if ierr == null { process.pid = pid }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="ProcessGuid">(?P<v>[^<]*)</Data>')
+        if err == null {
+          v = string(m.v) ?? ""
+          if v != "" && v != "-" { process.entity_id = v }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="Image">(?P<v>[^<]*)</Data>')
+        if err == null {
+          v = string(m.v) ?? ""
+          v = replace(v, "&quot;", "\"")
+          v = replace(v, "&apos;", "'")
+          v = replace(v, "&lt;", "<")
+          v = replace(v, "&gt;", ">")
+          v = replace(v, "&amp;", "&")
+          if v != "" && v != "-" {
+            process.executable = v
+            bm, berr = parse_regex(v, r'(?P<base>[^/]+)/?\z')
+            if berr == null {
+              bv = string(bm.base) ?? ""
+              if bv != "" { process.name = bv }
+            }
+          }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="CommandLine">(?P<v>[^<]*)</Data>')
+        if err == null {
+          v = string(m.v) ?? ""
+          v = replace(v, "&quot;", "\"")
+          v = replace(v, "&apos;", "'")
+          v = replace(v, "&lt;", "<")
+          v = replace(v, "&gt;", ">")
+          v = replace(v, "&amp;", "&")
+          if v != "" && v != "-" { process.command_line = v }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="CurrentDirectory">(?P<v>[^<]*)</Data>')
+        if err == null {
+          v = string(m.v) ?? ""
+          v = replace(v, "&quot;", "\"")
+          v = replace(v, "&apos;", "'")
+          v = replace(v, "&lt;", "<")
+          v = replace(v, "&gt;", ">")
+          v = replace(v, "&amp;", "&")
+          if v != "" && v != "-" { process.working_directory = v }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="Hashes">(?P<v>[^<]*)</Data>')
+        if err == null {
+          v = string(m.v) ?? ""
+          if v != "" && v != "-" {
+            hm, herr = parse_regex(v, r'SHA256=(?P<h>[A-Fa-f0-9]+)')
+            if herr == null {
+              hv = string(hm.h) ?? ""
+              if hv != "" { process_hash.sha256 = downcase(hv) }
+            }
+          }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="ParentProcessId">(?P<v>[^<]*)</Data>')
+        if err == null {
+          ppid, ierr = to_int(m.v)
+          if ierr == null { process_parent.pid = ppid }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="ParentProcessGuid">(?P<v>[^<]*)</Data>')
+        if err == null {
+          v = string(m.v) ?? ""
+          if v != "" && v != "-" { process_parent.entity_id = v }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="ParentImage">(?P<v>[^<]*)</Data>')
+        if err == null {
+          v = string(m.v) ?? ""
+          v = replace(v, "&quot;", "\"")
+          v = replace(v, "&apos;", "'")
+          v = replace(v, "&lt;", "<")
+          v = replace(v, "&gt;", ">")
+          v = replace(v, "&amp;", "&")
+          if v != "" && v != "-" {
+            process_parent.executable = v
+            bm, berr = parse_regex(v, r'(?P<base>[^/]+)/?\z')
+            if berr == null {
+              bv = string(bm.base) ?? ""
+              if bv != "" { process_parent.name = bv }
+            }
+          }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="ParentCommandLine">(?P<v>[^<]*)</Data>')
+        if err == null {
+          v = string(m.v) ?? ""
+          v = replace(v, "&quot;", "\"")
+          v = replace(v, "&apos;", "'")
+          v = replace(v, "&lt;", "<")
+          v = replace(v, "&gt;", ">")
+          v = replace(v, "&amp;", "&")
+          if v != "" && v != "-" { process_parent.command_line = v }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="TargetFilename">(?P<v>[^<]*)</Data>')
+        if err == null {
+          v = string(m.v) ?? ""
+          v = replace(v, "&quot;", "\"")
+          v = replace(v, "&apos;", "'")
+          v = replace(v, "&lt;", "<")
+          v = replace(v, "&gt;", ">")
+          v = replace(v, "&amp;", "&")
+          if v != "" && v != "-" {
+            file.path = v
+            bm, berr = parse_regex(v, r'(?P<base>[^/]+)/?\z')
+            if berr == null {
+              bv = string(bm.base) ?? ""
+              if bv != "" { file.name = bv }
+            }
+          }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="SourceIp">(?P<v>[^<]*)</Data>')
+        if err == null {
+          v = string(m.v) ?? ""
+          if v != "" && v != "-" { source_net.ip = v }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="SourcePort">(?P<v>[^<]*)</Data>')
+        if err == null {
+          p, ierr = to_int(m.v)
+          if ierr == null { source_net.port = p }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="DestinationIp">(?P<v>[^<]*)</Data>')
+        if err == null {
+          v = string(m.v) ?? ""
+          if v != "" && v != "-" { dest_net.ip = v }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="DestinationPort">(?P<v>[^<]*)</Data>')
+        if err == null {
+          p, ierr = to_int(m.v)
+          if ierr == null { dest_net.port = p }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="Protocol">(?P<v>[^<]*)</Data>')
+        if err == null {
+          v = string(m.v) ?? ""
+          if v != "" && v != "-" { network.transport = downcase(v) }
+        }
+
+        m, err = parse_regex(raw_log, r'<Data Name="RuleName">(?P<v>[^<]*)</Data>')
+        if err == null {
+          v = string(m.v) ?? ""
+          v = replace(v, "&quot;", "\"")
+          v = replace(v, "&apos;", "'")
+          v = replace(v, "&lt;", "<")
+          v = replace(v, "&gt;", ">")
+          v = replace(v, "&amp;", "&")
+          if v != "" && v != "-" {
+            tm, terr = parse_regex(v, r'technique_id=(?P<tid>T\d+(?:\.\d+)?)')
+            if terr == null {
+              tid = string(tm.tid) ?? ""
+              if tid != "" { threat_technique.id = tid }
+            }
+            tnm, tnerr = parse_regex(v, r'technique_name=(?P<tname>[^,]+)')
+            if tnerr == null {
+              tname = string(tnm.tname) ?? ""
+              if tname != "" { threat_technique.name = tname }
+            }
+          }
+        }
+      } else {
+        event.original = encode_json(src)
+      }
+
+      if ts == "" {
+        raw_ts = string(src.timestamp) ?? ""
+        if raw_ts != "" {
+          mz, zerr = parse_regex(raw_ts, r'\A(?P<base>.+)\+0000\z')
+          if zerr == null {
+            base = string(mz.base) ?? ""
+            if base != "" { ts = base + "Z" }
+          } else {
+            ts = raw_ts
+          }
+        }
+      }
+
+      if !is_empty(process_hash) { process.hash = process_hash }
+      if !is_empty(process_parent) { process.parent = process_parent }
+
+      out = { "ecs": ecs, "event": event, "observer": observer }
+      if !is_empty(agent) { out.agent = agent }
+      if !is_empty(host) { out.host = host }
+      if !is_empty(user) { out.user = user }
+      if !is_empty(process) { out.process = process }
+      if !is_empty(file) { out.file = file }
+      if !is_empty(source_net) { out.source = source_net }
+      if !is_empty(dest_net) { out.destination = dest_net }
+      if !is_empty(network) { out.network = network }
+      if !is_empty(threat_technique) { out.threat = { "technique": threat_technique } }
+      . = out
+      if ts != "" { ."@timestamp" = ts }
+  ecs_wazuh_alerts:
+    type: remap
+    inputs: [wazuh_parse]
+    source: |
+      src = .
+      ecs = { "version": "8.11" }
+      event = { "kind": "alert" }
+      observer = { "product": "wazuh" }
+      agent = {}
+      host = {}
+      user = {}
+      user_effective = {}
+      process = {}
+      file = {}
+      source_net = {}
+      rule_obj = {}
+      threat_technique = {}
+      ts = ""
+
+      # Convert Wazuh timestamp (+0000 or +HHMM/-HHMM) to strict RFC3339
+      raw_ts = string(src.timestamp) ?? ""
+      if raw_ts != "" {
+        mz, zerr = parse_regex(raw_ts, r'\A(?P<base>.+)\+0000\z')
+        if zerr == null {
+          base = string(mz.base) ?? ""
+          if base != "" { ts = base + "Z" }
+        } else {
+          mo, oerr = parse_regex(raw_ts, r'\A(?P<base>.+)(?P<sign>[+-])(?P<hh>\d{2})(?P<mm>\d{2})\z')
+          if oerr == null {
+            base = string(mo.base) ?? ""
+            sign = string(mo.sign) ?? ""
+            hh = string(mo.hh) ?? ""
+            mm = string(mo.mm) ?? ""
+            if base != "" { ts = base + sign + hh + ":" + mm }
+          } else {
+            ts = raw_ts
+          }
+        }
+      }
+
+      # Host and agent metadata (prefer agent.name, fallback predecoder.hostname)
+      aid = string(src.agent.id) ?? ""
+      if aid != "" { agent.id = aid }
+      aname = string(src.agent.name) ?? ""
+      if aname != "" {
+        agent.name = aname
+        host.name = aname
+      } else {
+        phost = string(src.predecoder.hostname) ?? ""
+        if phost != "" { host.name = phost }
+      }
+      aip = string(src.agent.ip) ?? ""
+      if aip != "" { host.ip = aip }
+
+      # Rule, severity, and MITRE ATT&CK metadata
+      rid = to_string(src.rule.id) ?? ""
+      if rid != "" {
+        rule_obj.id = rid
+        event.code = rid
+      }
+      rname = string(src.rule.description) ?? ""
+      if rname != "" { rule_obj.name = rname }
+      lvl, lerr = to_int(src.rule.level)
+      if lerr == null { event.severity = lvl }
+
+      mitre_id = string(src.rule.mitre.id[0]) ?? ""
+      if mitre_id != "" { threat_technique.id = mitre_id }
+      mitre_tech = string(src.rule.mitre.technique[0]) ?? ""
+      if mitre_tech != "" { threat_technique.name = mitre_tech }
+
+      # Preserve raw log untouched
+      orig = string(src.full_log) ?? ""
+      if orig != "" {
+        event.original = orig
+      } else {
+        event.original = encode_json(src)
+      }
+
+      dec_name = string(src.decoder.name) ?? ""
+      dec_parent = string(src.decoder.parent) ?? ""
+      groups = array(src.rule.groups) ?? []
+
+      # Outcome from Wazuh authentication rule groups
+      if includes(groups, "authentication_failed") || includes(groups, "invalid_login") {
+        event.outcome = "failure"
+      } else if includes(groups, "authentication_success") {
+        event.outcome = "success"
+      }
+
+      # Source-specific mapping: auditd vs sshd/auth vs general alerts
+      if dec_name == "auditd" || is_object(src.data.audit) {
+        event.dataset = "wazuh.auditd"
+
+        exe = string(src.data.audit.exe) ?? ""
+        exe = replace(exe, r'\A"|"\z', "")
+        if exe != "" && exe != "-" {
+          process.executable = exe
+          bm, berr = parse_regex(exe, r'(?P<base>[^/]+)/?\z')
+          if berr == null {
+            bv = string(bm.base) ?? ""
+            if bv != "" { process.name = bv }
+          }
+        }
+
+        cmd = string(src.data.audit.command) ?? ""
+        cmd = replace(cmd, r'\A"|"\z', "")
+        if cmd != "" && cmd != "-" { process.name = cmd }
+
+        pid, perr = to_int(src.data.audit.pid)
+        if perr == null { process.pid = pid }
+
+        uid = to_string(src.data.audit.uid) ?? ""
+        if uid != "" { user.id = uid }
+        euid = to_string(src.data.audit.euid) ?? ""
+        if euid != "" { user_effective.id = euid }
+
+        fpath = string(src.data.audit.file.name) ?? ""
+        fpath = replace(fpath, r'\A"|"\z', "")
+        dpath = string(src.data.audit.directory.name) ?? ""
+        dpath = replace(dpath, r'\A"|"\z', "")
+        chosen_path = ""
+        if fpath != "" && fpath != "-" {
+          chosen_path = fpath
+        } else if dpath != "" && dpath != "-" {
+          chosen_path = dpath
+        }
+        if chosen_path != "" {
+          file.path = chosen_path
+          bm, berr = parse_regex(chosen_path, r'(?P<base>[^/]+)/?\z')
+          if berr == null {
+            bv = string(bm.base) ?? ""
+            if bv != "" { file.name = bv }
+          }
+        }
+
+        akey = string(src.data.audit.key) ?? ""
+        akey = replace(akey, r'\A"|"\z', "")
+        atype = string(src.data.audit.type) ?? ""
+        if akey != "" && akey != "-" {
+          event.action = akey
+        } else if atype != "" {
+          event.action = atype
+        } else {
+          event.action = "auditd"
+        }
+
+        if chosen_path != "" {
+          event.category = "file"
+        } else {
+          event.category = "process"
+        }
+      } else {
+        event.dataset = "wazuh.alerts"
+
+        sip = string(src.data.srcip) ?? ""
+        if sip != "" { source_net.ip = sip }
+        sport, sperr = to_int(src.data.srcport)
+        if sperr == null { source_net.port = sport }
+
+        suser = string(src.data.srcuser) ?? ""
+        duser = string(src.data.dstuser) ?? ""
+        if suser != "" {
+          user.name = suser
+        } else if duser != "" {
+          user.name = duser
+        }
+
+        is_auth = dec_name == "sshd" || dec_parent == "sshd" || includes(groups, "sshd") || includes(groups, "authentication_failed") || includes(groups, "authentication_success") || includes(groups, "invalid_login") || includes(groups, "pam")
+        if is_auth {
+          event.category = "authentication"
+          if dec_name == "sshd" || dec_parent == "sshd" {
+            event.action = "ssh_login"
+          } else {
+            event.action = "authentication"
+          }
+        } else {
+          event.category = "host"
+          if dec_name != "" {
+            event.action = dec_name
+          } else {
+            event.action = "wazuh_alert"
+          }
+        }
+      }
+
+      if !is_empty(user_effective) { user.effective = user_effective }
+
+      out = { "ecs": ecs, "event": event, "observer": observer }
+      if !is_empty(agent) { out.agent = agent }
+      if !is_empty(host) { out.host = host }
+      if !is_empty(user) { out.user = user }
+      if !is_empty(process) { out.process = process }
+      if !is_empty(file) { out.file = file }
+      if !is_empty(source_net) { out.source = source_net }
+      if !is_empty(rule_obj) { out.rule = rule_obj }
+      if !is_empty(threat_technique) { out.threat = { "technique": threat_technique } }
+      . = out
+      if ts != "" { ."@timestamp" = ts }
 
 sinks:
   openobserve:
@@ -81,6 +579,22 @@ sinks:
     type: http
     inputs: [sysmon_extract]
     uri: http://openobserve:5080/api/default/sysmon_raw/_json
+    method: post
+    auth:
+      strategy: basic
+      user: "${ZO_ROOT_USER_EMAIL}"
+      password: "${O2_INGEST_TOKEN}"
+    compression: gzip
+    encoding:
+      codec: json
+      timestamp_format: rfc3339
+    healthcheck:
+      enabled: true
+      uri: http://openobserve:5080/healthz
+  openobserve_ecs:
+    type: http
+    inputs: [ecs_sysmon, ecs_wazuh_alerts]
+    uri: http://openobserve:5080/api/default/ecs_events/_json
     method: post
     auth:
       strategy: basic
