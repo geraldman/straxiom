@@ -50,14 +50,9 @@ jobs:
 
   detections-ci:
     runs-on: ubuntu-latest
-    services:
-      openobserve:
-        image: public.ecr.aws/zinclabs/openobserve:v1.1.2@sha256:4a154849432f75c4fb024de32fe34163c02406c905dab22bf8d213d2e3386392
-        env:
-          ZO_ROOT_USER_EMAIL: ci@example.com
-          ZO_ROOT_USER_PASSWORD: ci-test-password-123
-        ports:
-          - 5080:5080
+    env:
+      ZO_ROOT_USER_EMAIL: ci@example.com
+      ZO_ROOT_USER_PASSWORD: CiTestPass!123
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -71,18 +66,26 @@ jobs:
         run: python -m unittest discover -s detections/tests -v
       - name: Lint Sigma rules against ecs_events schema and fixtures
         run: python -m detections.lint
-      - name: Wait for OpenObserve v1.1.2 readiness
+      - name: Start pinned OpenObserve v1.1.2 and wait for readiness
         run: |
-          for i in $(seq 1 30); do
+          docker run -d --name ci-openobserve \
+            -p 127.0.0.1:5080:5080 \
+            -e ZO_ROOT_USER_EMAIL="${ZO_ROOT_USER_EMAIL}" \
+            -e ZO_ROOT_USER_PASSWORD="${ZO_ROOT_USER_PASSWORD}" \
+            -e ZO_DATA_DIR=/data \
+            public.ecr.aws/zinclabs/openobserve:v1.1.2@sha256:4a154849432f75c4fb024de32fe34163c02406c905dab22bf8d213d2e3386392
+          for i in $(seq 1 45); do
             if curl -fsS http://127.0.0.1:5080/healthz >/dev/null 2>&1; then
+              echo "OpenObserve ready after ${i}s"
               exit 0
             fi
             sleep 1
           done
-          echo "OpenObserve failed to become ready within 30s" >&2
+          echo "OpenObserve failed to become ready within 45s. Container logs:" >&2
+          docker logs ci-openobserve >&2 || true
           exit 1
       - name: Evaluate all Sigma rules live against OpenObserve v1.1.2
-        env:
-          ZO_ROOT_USER_EMAIL: ci@example.com
-          ZO_ROOT_USER_PASSWORD: ci-test-password-123
         run: python -m detections.eval_rules --openobserve-url http://127.0.0.1:5080 --stream ecs_events_ci
+      - name: Stop OpenObserve container
+        if: always()
+        run: docker rm -f ci-openobserve || true
