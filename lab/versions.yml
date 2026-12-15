@@ -45,7 +45,8 @@ tools:
   pysigma:
     version: "2.4.0"
     license: "LGPL-2.1-only"
-  pyyaml: "6.0.1"
+  pyyaml_victim_apt: "6.0.1"
+  pyyaml_detections: "6.0.4"
 
 boxes:
   bento_ubuntu_24_04: "202510.26.0"

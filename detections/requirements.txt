@@ -1,2 +1,2 @@
 pySigma==2.4.0
-PyYAML==6.0.1
+PyYAML==6.0.4
