@@ -1,0 +1,31 @@
+title: Download and Execute via Shell or Python Pipe
+id: 8a4e3d90-7c1b-4e6a-9d2f-000000000004
+status: experimental
+description: Detects curl or wget piped directly into sh, bash, or python for fileless remote script execution, excluding loopback targets.
+author: STRAXIOM
+date: 2026-12-14
+references:
+    - detections/fixtures/sig_004_download_exec_pipe.json
+    - https://attack.mitre.org/techniques/T1059/004/
+    - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1059.004/T1059.004.yaml
+tags:
+    - attack.execution
+    - attack.t1059.004
+logsource:
+    category: process_creation
+    product: linux
+detection:
+    selection_downloader:
+        CommandLine|contains:
+            - 'curl '
+            - 'wget '
+    selection_pipe_exec:
+        CommandLine|re|i: '\|\s*(/usr/bin/|/bin/)?(ba|da|z)?sh\b|\|\s*(/usr/bin/|/bin/)?python3?\b'
+    filter_loopback:
+        CommandLine|contains:
+            - 127.0.0.1
+            - localhost
+    condition: selection_downloader and selection_pipe_exec and not filter_loopback
+falsepositives:
+    - Developer installation scripts using curl-pipe-sh patterns from trusted hosts
+level: high

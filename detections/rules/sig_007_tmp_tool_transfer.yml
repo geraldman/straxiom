@@ -1,0 +1,35 @@
+title: Suspicious Tool Transfer Dropped in /tmp
+id: 8a4e3d90-7c1b-4e6a-9d2f-000000000007
+status: experimental
+description: Detects files created under /tmp/ by transfer or decoding utilities (curl, wget, scp, python3, base64), excluding known STRAXIOM and apt temporary files.
+author: STRAXIOM
+date: 2026-12-14
+references:
+    - detections/fixtures/sig_007_tmp_tool_transfer.json
+    - https://attack.mitre.org/techniques/T1105/
+    - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1105/T1105.yaml
+tags:
+    - attack.command_and_control
+    - attack.t1105
+logsource:
+    category: file_event
+    product: linux
+detection:
+    selection_path:
+        TargetFilename|startswith: /tmp/
+    selection_proc_exact:
+        Image|endswith:
+            - /curl
+            - /wget
+            - /scp
+            - /base64
+    selection_proc_python:
+        Image|contains: /python3
+    filter_known_temp:
+        TargetFilename|startswith:
+            - /tmp/straxiom-
+            - /tmp/apt-
+    condition: selection_path and (selection_proc_exact or selection_proc_python) and not filter_known_temp
+falsepositives:
+    - Legitimate developer scripts downloading artifacts or writing temporary files into /tmp
+level: medium

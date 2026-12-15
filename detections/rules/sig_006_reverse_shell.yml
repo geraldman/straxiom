@@ -1,0 +1,32 @@
+title: Linux Interactive Reverse Shell Command
+id: 8a4e3d90-7c1b-4e6a-9d2f-000000000006
+status: experimental
+description: Detects common Linux reverse shell idioms including /dev/tcp redirection, netcat -e, mkfifo named-pipe shells, and Python socket/connect/dup2 shells.
+author: STRAXIOM
+date: 2026-12-14
+references:
+    - detections/fixtures/sig_006_reverse_shell.json
+    - https://attack.mitre.org/techniques/T1059/004/
+    - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1059.004/T1059.004.yaml
+tags:
+    - attack.execution
+    - attack.t1059.004
+logsource:
+    category: process_creation
+    product: linux
+detection:
+    selection_shell_idioms:
+        CommandLine|contains:
+            - /dev/tcp/
+            - nc -e
+            - ncat -e
+            - mkfifo /tmp/
+    selection_python_socket:
+        CommandLine|contains|all:
+            - socket
+            - connect
+            - dup2
+    condition: selection_shell_idioms or selection_python_socket
+falsepositives:
+    - Authorized penetration testing or red-team exercises
+level: critical

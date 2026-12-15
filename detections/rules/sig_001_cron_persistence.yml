@@ -1,0 +1,29 @@
+title: Linux Cron Job Persistence via File Creation
+id: 8a4e3d90-7c1b-4e6a-9d2f-000000000001
+status: experimental
+description: Detects creation or modification of cron files under /etc/cron* or /var/spool/cron outside package managers (dpkg/apt).
+author: STRAXIOM
+date: 2026-12-14
+references:
+    - detections/fixtures/sig_001_cron_persistence.json
+    - https://attack.mitre.org/techniques/T1053/003/
+    - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1053.003/T1053.003.yaml
+tags:
+    - attack.persistence
+    - attack.t1053.003
+logsource:
+    category: file_event
+    product: linux
+detection:
+    selection:
+        TargetFilename|startswith:
+            - /etc/cron
+            - /var/spool/cron
+    filter_package_manager:
+        Image|startswith:
+            - /usr/bin/dpkg
+            - /usr/bin/apt
+    condition: selection and not filter_package_manager
+falsepositives:
+    - Legitimate administrator scheduling cron jobs via crontab or configuration management
+level: high

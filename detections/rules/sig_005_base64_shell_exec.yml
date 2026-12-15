@@ -1,0 +1,29 @@
+title: Base64 Decoded Payload Piped to Shell or Python
+id: 8a4e3d90-7c1b-4e6a-9d2f-000000000005
+status: experimental
+description: Detects obfuscated execution where base64 decode (-d or --decode) output is piped into sh, bash, or python.
+author: STRAXIOM
+date: 2026-12-14
+references:
+    - detections/fixtures/sig_005_base64_shell_exec.json
+    - https://attack.mitre.org/techniques/T1027/
+    - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1027/T1027.yaml
+tags:
+    - attack.defense_evasion
+    - attack.t1027
+logsource:
+    category: process_creation
+    product: linux
+detection:
+    selection_base64:
+        CommandLine|contains: base64
+    selection_decode:
+        CommandLine|contains:
+            - ' -d'
+            - ' --decode'
+    selection_pipe_exec:
+        CommandLine|re|i: '\|\s*(/usr/bin/|/bin/)?(ba|da|z)?sh\b|\|\s*(/usr/bin/|/bin/)?python3?\b'
+    condition: selection_base64 and selection_decode and selection_pipe_exec
+falsepositives:
+    - Rare CI or deployment wrappers decoding inline base64 scripts
+level: high

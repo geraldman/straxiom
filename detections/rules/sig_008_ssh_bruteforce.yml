@@ -1,0 +1,44 @@
+title: Wazuh SSH Authentication Failure Base Rule
+id: 8a4e3d90-7c1b-4e6a-9d2f-000000000108
+name: wazuh_ssh_auth_failure
+status: experimental
+description: Base selection matching individual failed SSH authentication alerts normalized from Wazuh into ecs_events.
+author: STRAXIOM
+date: 2026-12-14
+logsource:
+    category: authentication
+    product: linux
+    service: sshd
+detection:
+    selection:
+        event_dataset: wazuh.alerts
+        event_category: authentication
+        event_action: ssh_login
+        event_outcome: failure
+    condition: selection
+---
+title: SSH Brute Force Login Failures
+id: 8a4e3d90-7c1b-4e6a-9d2f-000000000008
+status: experimental
+description: Detects 5 or more failed SSH login attempts from the same source IP within 5 minutes.
+author: STRAXIOM
+date: 2026-12-14
+references:
+    - detections/fixtures/sig_008_ssh_bruteforce.json
+    - https://attack.mitre.org/techniques/T1110/001/
+    - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1110.001/T1110.001.yaml
+tags:
+    - attack.credential_access
+    - attack.t1110.001
+falsepositives:
+    - Misconfigured automated SSH clients or bastion hosts retrying expired credentials
+level: high
+correlation:
+    type: event_count
+    rules:
+        - wazuh_ssh_auth_failure
+    group-by:
+        - source_ip
+    timespan: 5m
+    condition:
+        gte: 5

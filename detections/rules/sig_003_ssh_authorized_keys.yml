@@ -1,0 +1,23 @@
+title: SSH Authorized Keys File Modification
+id: 8a4e3d90-7c1b-4e6a-9d2f-000000000003
+status: experimental
+description: Detects creation or write events targeting /.ssh/authorized_keys for SSH key-based persistence.
+author: STRAXIOM
+date: 2026-12-14
+references:
+    - detections/fixtures/sig_003_ssh_authorized_keys.json
+    - https://attack.mitre.org/techniques/T1098/004/
+    - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1098.004/T1098.004.yaml
+tags:
+    - attack.persistence
+    - attack.t1098.004
+logsource:
+    category: file_event
+    product: linux
+detection:
+    selection:
+        TargetFilename|contains: /.ssh/authorized_keys
+    condition: selection
+falsepositives:
+    - Legitimate user onboarding or SSH key rotation via ssh-copy-id or Ansible
+level: high

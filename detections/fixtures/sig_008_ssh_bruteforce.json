@@ -1,0 +1,213 @@
+{
+  "rule_file": "sig_008_ssh_bruteforce.yml",
+  "rule_id": "8a4e3d90-7c1b-4e6a-9d2f-000000000008",
+  "technique_id": "T1110.001",
+  "expected_attack_groups": 1,
+  "attack": [
+    {
+      "case": "ssh_bruteforce_attempt_1",
+      "offset_seconds": -120,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "wazuh.alerts",
+          "kind": "alert",
+          "category": "authentication",
+          "action": "ssh_login",
+          "code": "5710",
+          "outcome": "failure",
+          "severity": 5,
+          "original": "sshd[9001]: Invalid user admin from 192.168.100.99 port 51001"
+        },
+        "observer": {"product": "wazuh"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "admin"},
+        "source": {"ip": "192.168.100.99", "port": 51001},
+        "rule": {"id": "5710", "name": "sshd: Attempt to login using a non-existent user"},
+        "threat": {"technique": {"id": "T1110.001", "name": "Password Guessing"}}
+      }
+    },
+    {
+      "case": "ssh_bruteforce_attempt_2",
+      "offset_seconds": -105,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "wazuh.alerts",
+          "kind": "alert",
+          "category": "authentication",
+          "action": "ssh_login",
+          "code": "5710",
+          "outcome": "failure",
+          "severity": 5,
+          "original": "sshd[9002]: Invalid user root2 from 192.168.100.99 port 51002"
+        },
+        "observer": {"product": "wazuh"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root2"},
+        "source": {"ip": "192.168.100.99", "port": 51002},
+        "rule": {"id": "5710", "name": "sshd: Attempt to login using a non-existent user"},
+        "threat": {"technique": {"id": "T1110.001", "name": "Password Guessing"}}
+      }
+    },
+    {
+      "case": "ssh_bruteforce_attempt_3",
+      "offset_seconds": -90,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "wazuh.alerts",
+          "kind": "alert",
+          "category": "authentication",
+          "action": "ssh_login",
+          "code": "5710",
+          "outcome": "failure",
+          "severity": 5,
+          "original": "sshd[9003]: Invalid user deploy from 192.168.100.99 port 51003"
+        },
+        "observer": {"product": "wazuh"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "deploy"},
+        "source": {"ip": "192.168.100.99", "port": 51003},
+        "rule": {"id": "5710", "name": "sshd: Attempt to login using a non-existent user"},
+        "threat": {"technique": {"id": "T1110.001", "name": "Password Guessing"}}
+      }
+    },
+    {
+      "case": "ssh_bruteforce_attempt_4",
+      "offset_seconds": -75,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "wazuh.alerts",
+          "kind": "alert",
+          "category": "authentication",
+          "action": "ssh_login",
+          "code": "5710",
+          "outcome": "failure",
+          "severity": 5,
+          "original": "sshd[9004]: Invalid user backup from 192.168.100.99 port 51004"
+        },
+        "observer": {"product": "wazuh"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "backup"},
+        "source": {"ip": "192.168.100.99", "port": 51004},
+        "rule": {"id": "5710", "name": "sshd: Attempt to login using a non-existent user"},
+        "threat": {"technique": {"id": "T1110.001", "name": "Password Guessing"}}
+      }
+    },
+    {
+      "case": "ssh_bruteforce_attempt_5",
+      "offset_seconds": -60,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "wazuh.alerts",
+          "kind": "alert",
+          "category": "authentication",
+          "action": "ssh_login",
+          "code": "5710",
+          "outcome": "failure",
+          "severity": 5,
+          "original": "sshd[9005]: Invalid user oracle from 192.168.100.99 port 51005"
+        },
+        "observer": {"product": "wazuh"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "oracle"},
+        "source": {"ip": "192.168.100.99", "port": 51005},
+        "rule": {"id": "5710", "name": "sshd: Attempt to login using a non-existent user"},
+        "threat": {"technique": {"id": "T1110.001", "name": "Password Guessing"}}
+      }
+    }
+  ],
+  "benign": [
+    {
+      "case": "below_threshold_fail_1",
+      "offset_seconds": -110,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "wazuh.alerts",
+          "kind": "alert",
+          "category": "authentication",
+          "action": "ssh_login",
+          "code": "5716",
+          "outcome": "failure",
+          "severity": 5,
+          "original": "sshd[9101]: Failed password for vagrant from 192.168.100.55 port 52001"
+        },
+        "observer": {"product": "wazuh"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "source": {"ip": "192.168.100.55", "port": 52001},
+        "rule": {"id": "5716", "name": "sshd: authentication failed"}
+      }
+    },
+    {
+      "case": "below_threshold_fail_2",
+      "offset_seconds": -95,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "wazuh.alerts",
+          "kind": "alert",
+          "category": "authentication",
+          "action": "ssh_login",
+          "code": "5716",
+          "outcome": "failure",
+          "severity": 5,
+          "original": "sshd[9102]: Failed password for vagrant from 192.168.100.55 port 52002"
+        },
+        "observer": {"product": "wazuh"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "source": {"ip": "192.168.100.55", "port": 52002},
+        "rule": {"id": "5716", "name": "sshd: authentication failed"}
+      }
+    },
+    {
+      "case": "below_threshold_fail_3",
+      "offset_seconds": -80,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "wazuh.alerts",
+          "kind": "alert",
+          "category": "authentication",
+          "action": "ssh_login",
+          "code": "5716",
+          "outcome": "failure",
+          "severity": 5,
+          "original": "sshd[9103]: Failed password for vagrant from 192.168.100.55 port 52003"
+        },
+        "observer": {"product": "wazuh"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "source": {"ip": "192.168.100.55", "port": 52003},
+        "rule": {"id": "5716", "name": "sshd: authentication failed"}
+      }
+    },
+    {
+      "case": "successful_ssh_login_1",
+      "offset_seconds": -65,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "wazuh.alerts",
+          "kind": "alert",
+          "category": "authentication",
+          "action": "ssh_login",
+          "code": "5715",
+          "outcome": "success",
+          "severity": 3,
+          "original": "sshd[9104]: Accepted publickey for vagrant from 192.168.100.56 port 53001"
+        },
+        "observer": {"product": "wazuh"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "source": {"ip": "192.168.100.56", "port": 53001},
+        "rule": {"id": "5715", "name": "sshd: authentication success"}
+      }
+    }
+  ]
+}

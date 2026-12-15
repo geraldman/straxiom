@@ -1,0 +1,105 @@
+{
+  "rule_file": "sig_005_base64_shell_exec.yml",
+  "rule_id": "8a4e3d90-7c1b-4e6a-9d2f-000000000005",
+  "technique_id": "T1027",
+  "attack": [
+    {
+      "case": "base64_short_d_pipe_sh",
+      "offset_seconds": -90,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "process",
+          "action": "process_started",
+          "code": "1",
+          "original": "<Event><System><EventID>1</EventID></System><EventData><Data Name=\"Image\">/usr/bin/bash</Data><Data Name=\"CommandLine\">bash -c \"echo aWQKd2hvYW1pCg== | base64 -d | sh\"</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "process": {
+          "pid": 4501,
+          "executable": "/usr/bin/bash",
+          "name": "bash",
+          "command_line": "bash -c \"echo aWQKd2hvYW1pCg== | base64 -d | sh\""
+        }
+      }
+    },
+    {
+      "case": "base64_long_decode_pipe_python",
+      "offset_seconds": -85,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "process",
+          "action": "process_started",
+          "code": "1",
+          "original": "<Event><System><EventID>1</EventID></System><EventData><Data Name=\"Image\">/usr/bin/sh</Data><Data Name=\"CommandLine\">sh -c \"base64 --decode /tmp/blob.b64 | python3\"</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "process": {
+          "pid": 4502,
+          "executable": "/usr/bin/sh",
+          "name": "sh",
+          "command_line": "sh -c \"base64 --decode /tmp/blob.b64 | python3\""
+        }
+      }
+    }
+  ],
+  "benign": [
+    {
+      "case": "base64_decode_to_file",
+      "offset_seconds": -75,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "process",
+          "action": "process_started",
+          "code": "1",
+          "original": "<Event><System><EventID>1</EventID></System><EventData><Data Name=\"Image\">/usr/bin/bash</Data><Data Name=\"CommandLine\">bash -c \"base64 -d /tmp/cert.b64 > /tmp/cert.pem\"</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "process": {
+          "pid": 4510,
+          "executable": "/usr/bin/bash",
+          "name": "bash",
+          "command_line": "bash -c \"base64 -d /tmp/cert.b64 > /tmp/cert.pem\""
+        }
+      }
+    },
+    {
+      "case": "base64_encode_only",
+      "offset_seconds": -70,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "process",
+          "action": "process_started",
+          "code": "1",
+          "original": "<Event><System><EventID>1</EventID></System><EventData><Data Name=\"Image\">/usr/bin/bash</Data><Data Name=\"CommandLine\">bash -c \"echo token | base64\"</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "process": {
+          "pid": 4511,
+          "executable": "/usr/bin/bash",
+          "name": "bash",
+          "command_line": "bash -c \"echo token | base64\""
+        }
+      }
+    }
+  ]
+}

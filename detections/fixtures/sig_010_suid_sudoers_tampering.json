@@ -1,0 +1,129 @@
+{
+  "rule_file": "sig_010_suid_sudoers_tampering.yml",
+  "rule_id": "8a4e3d90-7c1b-4e6a-9d2f-000000000010",
+  "technique_id": "T1548.003",
+  "attack": [
+    {
+      "case": "chmod_u_plus_s_suid",
+      "offset_seconds": -90,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "process",
+          "action": "process_started",
+          "code": "1",
+          "original": "<Event><System><EventID>1</EventID></System><EventData><Data Name=\"Image\">/usr/bin/chmod</Data><Data Name=\"CommandLine\">chmod u+s /tmp/rootbash</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root"},
+        "process": {
+          "pid": 5001,
+          "executable": "/usr/bin/chmod",
+          "name": "chmod",
+          "command_line": "chmod u+s /tmp/rootbash"
+        }
+      }
+    },
+    {
+      "case": "chmod_4755_suid",
+      "offset_seconds": -85,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "process",
+          "action": "process_started",
+          "code": "1",
+          "original": "<Event><System><EventID>1</EventID></System><EventData><Data Name=\"Image\">/usr/bin/chmod</Data><Data Name=\"CommandLine\">chmod 4755 /tmp/helper</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root"},
+        "process": {
+          "pid": 5002,
+          "executable": "/usr/bin/chmod",
+          "name": "chmod",
+          "command_line": "chmod 4755 /tmp/helper"
+        }
+      }
+    },
+    {
+      "case": "direct_sudoers_append_outside_visudo",
+      "offset_seconds": -80,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "process",
+          "action": "process_started",
+          "code": "1",
+          "original": "<Event><System><EventID>1</EventID></System><EventData><Data Name=\"Image\">/usr/bin/bash</Data><Data Name=\"CommandLine\">bash -c \"echo 'vagrant ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers\"</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root"},
+        "process": {
+          "pid": 5003,
+          "executable": "/usr/bin/bash",
+          "name": "bash",
+          "command_line": "bash -c \"echo 'vagrant ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers\""
+        }
+      }
+    }
+  ],
+  "benign": [
+    {
+      "case": "chmod_0644_normal",
+      "offset_seconds": -75,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "process",
+          "action": "process_started",
+          "code": "1",
+          "original": "<Event><System><EventID>1</EventID></System><EventData><Data Name=\"Image\">/usr/bin/chmod</Data><Data Name=\"CommandLine\">chmod 0644 /tmp/report.txt</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "process": {
+          "pid": 5010,
+          "executable": "/usr/bin/chmod",
+          "name": "chmod",
+          "command_line": "chmod 0644 /tmp/report.txt"
+        }
+      }
+    },
+    {
+      "case": "visudo_legitimate_check",
+      "offset_seconds": -70,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "process",
+          "action": "process_started",
+          "code": "1",
+          "original": "<Event><System><EventID>1</EventID></System><EventData><Data Name=\"Image\">/usr/sbin/visudo</Data><Data Name=\"CommandLine\">visudo -c -f /etc/sudoers</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root"},
+        "process": {
+          "pid": 5011,
+          "executable": "/usr/sbin/visudo",
+          "name": "visudo",
+          "command_line": "visudo -c -f /etc/sudoers"
+        }
+      }
+    }
+  ]
+}

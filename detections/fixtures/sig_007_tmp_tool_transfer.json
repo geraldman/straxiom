@@ -1,0 +1,146 @@
+{
+  "rule_file": "sig_007_tmp_tool_transfer.yml",
+  "rule_id": "8a4e3d90-7c1b-4e6a-9d2f-000000000007",
+  "technique_id": "T1105",
+  "attack": [
+    {
+      "case": "curl_drop_binary_in_tmp",
+      "offset_seconds": -90,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/curl</Data><Data Name=\"TargetFilename\">/tmp/linpeas.sh</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "process": {
+          "pid": 4701,
+          "executable": "/usr/bin/curl",
+          "name": "curl"
+        },
+        "file": {
+          "path": "/tmp/linpeas.sh",
+          "name": "linpeas.sh"
+        },
+        "threat": {"technique": {"id": "T1105", "name": "Ingress Tool Transfer"}}
+      }
+    },
+    {
+      "case": "python3_drop_tool_in_tmp",
+      "offset_seconds": -85,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/python3.12</Data><Data Name=\"TargetFilename\">/tmp/implant.elf</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "process": {
+          "pid": 4702,
+          "executable": "/usr/bin/python3.12",
+          "name": "python3.12"
+        },
+        "file": {
+          "path": "/tmp/implant.elf",
+          "name": "implant.elf"
+        },
+        "threat": {"technique": {"id": "T1105", "name": "Ingress Tool Transfer"}}
+      }
+    }
+  ],
+  "benign": [
+    {
+      "case": "straxiom_temp_file_excluded",
+      "offset_seconds": -75,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/python3.12</Data><Data Name=\"TargetFilename\">/tmp/straxiom-art-run.json</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root"},
+        "process": {
+          "pid": 4710,
+          "executable": "/usr/bin/python3.12",
+          "name": "python3.12"
+        },
+        "file": {
+          "path": "/tmp/straxiom-art-run.json",
+          "name": "straxiom-art-run.json"
+        }
+      }
+    },
+    {
+      "case": "apt_temp_file_excluded",
+      "offset_seconds": -70,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/curl</Data><Data Name=\"TargetFilename\">/tmp/apt-key-check.asc</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root"},
+        "process": {
+          "pid": 4711,
+          "executable": "/usr/bin/curl",
+          "name": "curl"
+        },
+        "file": {
+          "path": "/tmp/apt-key-check.asc",
+          "name": "apt-key-check.asc"
+        }
+      }
+    },
+    {
+      "case": "non_transfer_process_tmp_file",
+      "offset_seconds": -65,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/vim</Data><Data Name=\"TargetFilename\">/tmp/notes.txt</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "process": {
+          "pid": 4712,
+          "executable": "/usr/bin/vim",
+          "name": "vim"
+        },
+        "file": {
+          "path": "/tmp/notes.txt",
+          "name": "notes.txt"
+        }
+      }
+    }
+  ]
+}

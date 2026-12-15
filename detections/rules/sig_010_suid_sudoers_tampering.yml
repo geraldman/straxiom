@@ -1,0 +1,32 @@
+title: Linux SUID Bit Assignment or Direct Sudoers Tampering
+id: 8a4e3d90-7c1b-4e6a-9d2f-000000000010
+status: experimental
+description: Detects chmod setting SUID bits (u+s, +s, 4755, 4777) or direct processes referencing /etc/sudoers outside visudo.
+author: STRAXIOM
+date: 2026-12-14
+references:
+    - detections/fixtures/sig_010_suid_sudoers_tampering.json
+    - https://attack.mitre.org/techniques/T1548/003/
+    - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1548.003/T1548.003.yaml
+tags:
+    - attack.privilege_escalation
+    - attack.t1548.003
+logsource:
+    category: process_creation
+    product: linux
+detection:
+    selection_chmod:
+        Image|endswith: /chmod
+        CommandLine|contains:
+            - u+s
+            - +s
+            - '4755'
+            - '4777'
+    selection_sudoers:
+        CommandLine|contains: /etc/sudoers
+    filter_visudo:
+        Image|endswith: /visudo
+    condition: selection_chmod or (selection_sudoers and not filter_visudo)
+falsepositives:
+    - Legitimate system packaging or Ansible sudoers validation scripts not invoking visudo directly
+level: critical

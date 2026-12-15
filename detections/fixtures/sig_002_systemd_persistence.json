@@ -1,0 +1,146 @@
+{
+  "rule_file": "sig_002_systemd_persistence.yml",
+  "rule_id": "8a4e3d90-7c1b-4e6a-9d2f-000000000002",
+  "technique_id": "T1543.002",
+  "attack": [
+    {
+      "case": "malicious_systemd_service",
+      "offset_seconds": -90,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/tee</Data><Data Name=\"TargetFilename\">/etc/systemd/system/backdoor.service</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root"},
+        "process": {
+          "pid": 4201,
+          "executable": "/usr/bin/tee",
+          "name": "tee"
+        },
+        "file": {
+          "path": "/etc/systemd/system/backdoor.service",
+          "name": "backdoor.service"
+        },
+        "threat": {"technique": {"id": "T1543.002", "name": "Systemd Service"}}
+      }
+    },
+    {
+      "case": "malicious_systemd_timer",
+      "offset_seconds": -85,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/bash</Data><Data Name=\"TargetFilename\">/etc/systemd/system/beacon.timer</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root"},
+        "process": {
+          "pid": 4202,
+          "executable": "/usr/bin/bash",
+          "name": "bash"
+        },
+        "file": {
+          "path": "/etc/systemd/system/beacon.timer",
+          "name": "beacon.timer"
+        },
+        "threat": {"technique": {"id": "T1543.002", "name": "Systemd Service"}}
+      }
+    }
+  ],
+  "benign": [
+    {
+      "case": "dpkg_systemd_service",
+      "offset_seconds": -75,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/dpkg</Data><Data Name=\"TargetFilename\">/etc/systemd/system/chrony.service</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root"},
+        "process": {
+          "pid": 4210,
+          "executable": "/usr/bin/dpkg",
+          "name": "dpkg"
+        },
+        "file": {
+          "path": "/etc/systemd/system/chrony.service",
+          "name": "chrony.service"
+        }
+      }
+    },
+    {
+      "case": "straxiom_time_sync_service",
+      "offset_seconds": -70,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/python3.12</Data><Data Name=\"TargetFilename\">/etc/systemd/system/straxiom-time-sync.service</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root"},
+        "process": {
+          "pid": 4211,
+          "executable": "/usr/bin/python3.12",
+          "name": "python3.12"
+        },
+        "file": {
+          "path": "/etc/systemd/system/straxiom-time-sync.service",
+          "name": "straxiom-time-sync.service"
+        }
+      }
+    },
+    {
+      "case": "systemd_own_unit_drop",
+      "offset_seconds": -65,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/lib/systemd/systemd</Data><Data Name=\"TargetFilename\">/etc/systemd/system/apt-daily.timer</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root"},
+        "process": {
+          "pid": 1,
+          "executable": "/usr/lib/systemd/systemd",
+          "name": "systemd"
+        },
+        "file": {
+          "path": "/etc/systemd/system/apt-daily.timer",
+          "name": "apt-daily.timer"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "rule_file": "sig_003_ssh_authorized_keys.yml",
+  "rule_id": "8a4e3d90-7c1b-4e6a-9d2f-000000000003",
+  "technique_id": "T1098.004",
+  "attack": [
+    {
+      "case": "root_authorized_keys_write",
+      "offset_seconds": -90,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/bash</Data><Data Name=\"TargetFilename\">/root/.ssh/authorized_keys</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root"},
+        "process": {
+          "pid": 4301,
+          "executable": "/usr/bin/bash",
+          "name": "bash"
+        },
+        "file": {
+          "path": "/root/.ssh/authorized_keys",
+          "name": "authorized_keys"
+        },
+        "threat": {"technique": {"id": "T1098.004", "name": "SSH Authorized Keys"}}
+      }
+    },
+    {
+      "case": "user_authorized_keys_write",
+      "offset_seconds": -85,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/tee</Data><Data Name=\"TargetFilename\">/home/vagrant/.ssh/authorized_keys</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "process": {
+          "pid": 4302,
+          "executable": "/usr/bin/tee",
+          "name": "tee"
+        },
+        "file": {
+          "path": "/home/vagrant/.ssh/authorized_keys",
+          "name": "authorized_keys"
+        },
+        "threat": {"technique": {"id": "T1098.004", "name": "SSH Authorized Keys"}}
+      }
+    }
+  ],
+  "benign": [
+    {
+      "case": "ssh_known_hosts_update",
+      "offset_seconds": -75,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/ssh</Data><Data Name=\"TargetFilename\">/home/vagrant/.ssh/known_hosts</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "process": {
+          "pid": 4310,
+          "executable": "/usr/bin/ssh",
+          "name": "ssh"
+        },
+        "file": {
+          "path": "/home/vagrant/.ssh/known_hosts",
+          "name": "known_hosts"
+        }
+      }
+    },
+    {
+      "case": "ssh_config_write",
+      "offset_seconds": -70,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/vim</Data><Data Name=\"TargetFilename\">/home/vagrant/.ssh/config</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "process": {
+          "pid": 4311,
+          "executable": "/usr/bin/vim",
+          "name": "vim"
+        },
+        "file": {
+          "path": "/home/vagrant/.ssh/config",
+          "name": "config"
+        }
+      }
+    }
+  ]
+}

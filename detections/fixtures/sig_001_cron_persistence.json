@@ -1,0 +1,119 @@
+{
+  "rule_file": "sig_001_cron_persistence.yml",
+  "rule_id": "8a4e3d90-7c1b-4e6a-9d2f-000000000001",
+  "technique_id": "T1053.003",
+  "attack": [
+    {
+      "case": "etc_cron_d_shell_drop",
+      "offset_seconds": -90,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/bash</Data><Data Name=\"TargetFilename\">/etc/cron.d/straxiom_persist</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root"},
+        "process": {
+          "pid": 4101,
+          "executable": "/usr/bin/bash",
+          "name": "bash"
+        },
+        "file": {
+          "path": "/etc/cron.d/straxiom_persist",
+          "name": "straxiom_persist"
+        },
+        "threat": {"technique": {"id": "T1053.003", "name": "Cron"}}
+      }
+    },
+    {
+      "case": "spool_crontab_write",
+      "offset_seconds": -80,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/crontab</Data><Data Name=\"TargetFilename\">/var/spool/cron/crontabs/vagrant</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "vagrant"},
+        "process": {
+          "pid": 4102,
+          "executable": "/usr/bin/crontab",
+          "name": "crontab"
+        },
+        "file": {
+          "path": "/var/spool/cron/crontabs/vagrant",
+          "name": "vagrant"
+        },
+        "threat": {"technique": {"id": "T1053.003", "name": "Cron"}}
+      }
+    }
+  ],
+  "benign": [
+    {
+      "case": "dpkg_cron_daily_install",
+      "offset_seconds": -70,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/dpkg</Data><Data Name=\"TargetFilename\">/etc/cron.daily/logrotate</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root"},
+        "process": {
+          "pid": 4110,
+          "executable": "/usr/bin/dpkg",
+          "name": "dpkg"
+        },
+        "file": {
+          "path": "/etc/cron.daily/logrotate",
+          "name": "logrotate"
+        }
+      }
+    },
+    {
+      "case": "apt_get_cron_update",
+      "offset_seconds": -65,
+      "event": {
+        "ecs": {"version": "8.11"},
+        "event": {
+          "dataset": "sysmon.linux",
+          "kind": "event",
+          "category": "file",
+          "action": "file_created",
+          "code": "11",
+          "original": "<Event><System><EventID>11</EventID></System><EventData><Data Name=\"Image\">/usr/bin/apt-get</Data><Data Name=\"TargetFilename\">/etc/cron.d/e2scrub_all</Data></EventData></Event>"
+        },
+        "observer": {"product": "sysmon-linux"},
+        "host": {"name": "victim-linux"},
+        "user": {"name": "root"},
+        "process": {
+          "pid": 4111,
+          "executable": "/usr/bin/apt-get",
+          "name": "apt-get"
+        },
+        "file": {
+          "path": "/etc/cron.d/e2scrub_all",
+          "name": "e2scrub_all"
+        }
+      }
+    }
+  ]
+}
