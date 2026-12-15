@@ -8,13 +8,14 @@ Static rules miss novel attacks while UEBA floods L2 with unusual benign alerts,
 
 ## Current Status
 
-**Phase 4 complete (Gate 2 PASS) — ready for Phase 5 (Detection-as-Code + UEBA v1).** Note: the project is not runnable end-to-end yet; the isolated lab-as-code, telemetry pipeline, ingest hardening, offline Atomic Red Team runner, and normalized ECS pipeline are verified, while detection rules, UEBA v1, the triage agent, and the red-team harness are scheduled next. Target end date is `2027-01-06` (extended from the initial 4-week plan per [`D-033`](docs/decisions.md)).
+**Phase 5 complete — ready for Phase 6 (Evaluation Protocol & Labeled Dataset — Gate 3).** Note: the project is not runnable end-to-end yet; the isolated lab-as-code, telemetry pipeline, ingest hardening, offline Atomic Red Team runner, normalized ECS pipeline, 10 Sigma SQL detections, and deterministic UEBA v1 scorer are verified, while the labeled dataset, Model Gateway, triage agent, and red-team harness are scheduled next. Target end date is `2027-01-06` (extended from the initial 4-week plan per [`D-033`](docs/decisions.md)).
 
 Verified so far:
 - **Check 3 & Check 3b (`PASS`):** Isolated VirtualBox lab (`4608 MB` Stack VM + `2048 MB` Linux Victim on `192.168.100.0/24`) passed sizing, disk (`max w_await 7.94 ms` in Check 3b), swap (`0`), OOM (`0`), and `~100%` Sysmon delivery (`archives.json` -> Vector -> OpenObserve `sysmon_raw`). See [docs/feasibility.md](docs/feasibility.md).
 - **Ingest Hardening (`D-029`, `D-030`, `D-031`):** Wazuh manager runs isolated with read-only config; Vector reads `alerts.json` and `archives.json` over a read-only volume and authenticates to OpenObserve with an `o2oi_` ingest-only token (`ingest=200`, `_search=401`, `streams=401`).
 - **Victim Lab as Code & Offline Attack Harness (`D-039`, `D-042`):** Clean Vagrant + Ansible rebuild (`base`, `auditd`, `sysmon`, `wazuh_agent`, `atomic_red_team`) verified offline-idempotent (`ok=40 changed=0 failed=0`), cold-boot Chrony/sensor resync (`< 1 ms`), automatic Wazuh re-enrollment, and end-to-end `lab/run-attack.ps1` execution with automatic `clean-phase3` snapshot revert.
-- **Normalized ECS Pipeline (`Gate 2 PASS`):** Vector VRL transforms normalize `sysmon.linux`, `wazuh.alerts`, and `wazuh.auditd` into OpenObserve `ecs_events` (preserving `event.original`), verified by 7/7 `vector test` unit tests (including XML-entity spoof and prompt-injection fixtures) and live `T1053.003 #3` queryability by `threat_technique_id = 'T1053.003'`. See [docs/schema.md](docs/schema.md).
+- **Normalized ECS Pipeline (`Gate 2 PASS`):** Vector VRL transforms normalize `sysmon.linux`, `wazuh.alerts`, and `wazuh.auditd` into OpenObserve `ecs_events` (preserving `event.original`), verified by 7/7 `vector test` unit tests and live `T1053.003 #3` queryability by `threat_technique_id = 'T1053.003'`. See [docs/schema.md](docs/schema.md).
+- **Detection-as-Code & UEBA v1 (`D-037`, `D-044`):** Custom OpenObserve DataFusion SQL backend on pinned `pySigma 2.4.0` + `straxiom_ecs_pipeline`, 10 Sigma 2.0 rules across 6 ATT&CK tactics (including Sigma v2 `event_count` SSH brute-force correlation), 10/10 live OpenObserve `v1.1.2` fixture evaluation PASS (`TP=20, FP=0, FN=0, TN=24`), deterministic runner emitting alerts to OpenObserve `alerts` via `O2_INGEST_TOKEN`, and pure-Python deterministic UEBA v1 scorer (`ueba_lookup`, 10/10 unit tests PASS).
 
 ## Architecture Overview
 
@@ -34,7 +35,7 @@ flowchart LR
 ## Project Documentation
 
 - [Scope Statement](docs/scope.md) — thesis, must-have vs. cut tiers, non-goals, and definition of done.
-- [Decision Log](docs/decisions.md) — append-only architectural decisions (`D-001` through `D-043`) with options considered and reversibility.
+- [Decision Log](docs/decisions.md) — append-only architectural decisions (`D-001` through `D-044`) with options considered and reversibility.
 - [Feasibility Checks](docs/feasibility.md) — pre-registered Check 3 and Check 3b metrics, tripwires, and measured results.
 - [ECS Telemetry Schema](docs/schema.md) — minimal ECS 8.11 field definitions, per-source mappings, OpenObserve `v1.1.2` column flattening, and replay timestamp rules.
 - [Threat Model v0](docs/threat-model.md) — attacker model, trust boundaries (`B1`–`B6`), lab-escape controls, and rejected designs.
