@@ -42,6 +42,10 @@ tools:
   chrony: "4.5"
   vagrant: "2.4.9"
   ansible_core: "2.21.7"
+  pysigma:
+    version: "2.4.0"
+    license: "LGPL-2.1-only"
+  pyyaml: "6.0.1"
 
 boxes:
   bento_ubuntu_24_04: "202510.26.0"
