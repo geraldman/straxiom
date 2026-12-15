@@ -39,6 +39,7 @@ flowchart LR
 - [Feasibility Checks](docs/feasibility.md) — pre-registered Check 3 and Check 3b metrics, tripwires, and measured results.
 - [ECS Telemetry Schema](docs/schema.md) — minimal ECS 8.11 field definitions, per-source mappings, OpenObserve `v1.1.2` column flattening, and replay timestamp rules.
 - [Threat Model v0](docs/threat-model.md) — attacker model, trust boundaries (`B1`–`B6`), lab-escape controls, and rejected designs.
+- [Future Work & Alternatives](docs/future-work.md) — deferred v2.0 roadmap items and architectural alternatives (OCSF, Proxmox, local model swap, adaptive red-teaming, etc.) with trade-offs and triggers.
 - [Pinned Versions](lab/versions.yml) — container image tags, digests, OS/kernel, and host/VM tool pins.
 
 ## Non-Goals & Safety Notice
