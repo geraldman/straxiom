@@ -29,6 +29,7 @@ This document records the major alternatives we evaluated during v1.0 design and
 | Alternative (vs. v1.0) | Why Adopt Later (Pros) | Why Deferred for v1.0 / Trigger to Revisit |
 | --- | --- | --- |
 | **Isolation Forest / Sequence-Model UEBA v2** *(vs. statistical rarity v1, `D-037`)* | Captures multivariate interactions across process chains, timing, and network volume that single-feature rarity can miss. | Pure-Python statistical rarity (`ueba/model.py`) is 100% deterministic, zero heavy dependencies, and emits exact baseline-count `reasons[]` for L2 review and Phase 9 audits. |
+| **Offline Human-Labeled Tabular ML Pre-Filter (Shadow Mode)** *(LightGBM / XGBoost in front of LangGraph)* | At high log volume (hundreds of GB/hr), a sub-millisecond tabular classifier trained strictly on human-verified Postgres Case API outcomes over structured features (`rule_id`, `ueba_rarity_score`, `process_parent_name`, `hour`, `matched_count` — never raw attacker text) can filter routine benign noise before LangGraph without risking LLM auto-labeling poisoning (`D-036`), promoted only after passing the frozen held-out false-close gate and shadow-mode validation. | Requires thousands of real human-labeled production cases before tabular supervised training beats rules + UEBA; v1.0 builds the Postgres override log and frozen held-out gate (`docs/evaluation.md`) needed to support it later. |
 | **Shadow-Mode Sigma Rule PR Drafter** *(`D-038`)* | Uses an LLM to draft candidate Sigma YAML rules as pull requests gated by deterministic benign-replay CI and human review—capturing AI authoring speed without rule-poisoning risk. | Autonomous auto-commit was rejected in `D-038` (stored prompt injection could cause alert-flooding DoS or silent bypass exclusions). Shadow PR workflow is a safe v2.0 add-on. |
 | **MITRE ATT&CK Coverage Heatmap** *(`D-033`)* | Visualizes detection and Atomic Red Team coverage across tactics at a glance. | Polish item cut in `D-033`; straightforward to generate from `detections/rules/*.yml` tags after v1.0. |
 
@@ -48,3 +49,19 @@ This document records the major alternatives we evaluated during v1.0 design and
 | **Adaptive White-Box Red-Teaming** *(attackers who know `D1`–`D5`)* | Tests whether an attacker who has read our `D2` SQL guard, `D3` injection classifier, and `D4` citation verifier can still craft targeted bypasses. | v1.0 establishes the reproducible static 5-category × ≥50-payload × ≥5-run baseline across `D0`–`D5` first. |
 | **Phase 2 Conditional Auto-Close Experiment** *(`D-038`)* | Empirically measures whether auto-closing low-risk alerts with high `D4`-verified confidence keeps the **false-close rate** safe enough to save real L1 time. | Strict human-gated recommendations only in v1.0 (`D-038`) so zero true positives can be silently dropped. |
 | **CI-Integrated Red-Team Regression Suite** *(`D-033` should-have)* | Automatically re-runs adversarial payloads whenever prompts, models, or guards change—catching security regressions on every PR. | Costs API calls per PR; best added once v1.0 baselines and budgets are locked. |
+
+## 6. Post-v1.0 Distribution: One-Command CLI & Minimal Local GUI
+
+**Goal:** Let anyone (hiring managers, students, or SOC engineers) download and run STRAXIOM in one go without manual multi-VM setup, built **after v1.0 ships** so it does not displace `2027-01-06` (`D-033`).
+
+- **Two explicit launch modes behind one CLI (`python -m straxiom` + thin `./straxiom.sh` / `.\straxiom.ps1` bootstrapper):**
+  - **`replay-only` (default quickstart, ~2 GB RAM, no VirtualBox VMs):** Docker-only stack (`OpenObserve v1.1.2`, `Postgres 17.11`, Model Gateway, LangGraph agent, Case API, and Dataset v1 replay) runnable in <3 minutes on Mac, Linux, or Windows.
+  - **`full-lab` (~8 GB free RAM, VirtualBox + Vagrant):** Full isolated Stack + Linux Victim VM (`192.168.100.0/24`), Wazuh, Vector, Sysmon, and offline Atomic Red Team.
+- **Core CLI subcommands:**
+  - `straxiom doctor` — Checks RAM, disk, Docker, Python, and (for `full-lab`) VirtualBox/Vagrant, printing exact remediation steps.
+  - `straxiom init` — Interactive wizard (plus `--non-interactive` flags) to choose mode (`replay-only` | `full-lab`), model provider (`deepseek` | `local-openai` for Mac M4/Ollama/vLLM | `mock`), and defense layer (`D0`–`D5`); auto-generates mode-`600` `.env` secrets satisfying OpenObserve `v1.1.2` password policy and provisions the `o2oi_` ingest-only token (`D-029`).
+  - `straxiom up` / `straxiom down [--clean]` — Pulls pinned digests from `lab/versions.yml`, runs healthchecks, and manages clean teardown.
+  - `straxiom replay` / `straxiom attack` / `straxiom eval --layers D0,D5` — Replays Dataset v1, runs a single offline Atomic Red Team test, or executes the defense comparison suite.
+  - `straxiom ui` — Opens the minimal local web control panel at `http://127.0.0.1:8000`.
+- **Minimal local GUI (zero Node/npm build step):** Single lightweight HTML + HTMX dashboard served directly by the existing FastAPI Case API with 4 tabs: **Setup & Health**, **Telemetry & Detections**, **HITL Case Queue (`D-038`)**, and **Red-Team Metrics (`D0`–`D5`)**.
+- **Estimated post-v1.0 effort:** ~2–3 days (`doctor`/`init` + `replay-only` Compose profile → `up`/`replay`/`eval`/`down` → HTMX 4-tab UI + clean-machine test).
