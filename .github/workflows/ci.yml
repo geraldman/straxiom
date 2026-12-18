@@ -32,6 +32,20 @@ jobs:
       - name: Run UEBA v1 unit tests
         run: python -m unittest discover -s ueba/tests -v
 
+  eval-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run eval pipeline, Dataset v1 integrity, and UEBA baseline tests
+        run: |
+          python -m unittest discover -s eval/tests -v
+          python -c "from ueba.model import UEBABaseline; b = UEBABaseline.load('ueba/baseline_v1.json'); assert b.train_event_count > 0"
+
   vector-unit-tests:
     runs-on: ubuntu-latest
     steps:

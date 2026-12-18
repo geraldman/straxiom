@@ -115,7 +115,7 @@ try {
             throw ("Forbidden staged file(s): " + ($forbidden -join ", "))
         }
 
-        $lfExts = @(".py", ".yml", ".yaml", ".sh", ".md", ".json", ".xml", ".conf", ".service", ".rules", ".txt")
+        $lfExts = @(".py", ".yml", ".yaml", ".sh", ".md", ".json", ".jsonl", ".xml", ".conf", ".service", ".rules", ".txt")
         $crlfFiles = New-Object System.Collections.Generic.List[string]
         $secretHits = New-Object System.Collections.Generic.List[string]
 
@@ -161,6 +161,16 @@ try {
         & $stdlibPy -m unittest discover -s ueba/tests -v | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "ueba-unit-tests failed (exit $LASTEXITCODE)" }
         return "passed (0 third-party packages)"
+    }
+
+    # 3b. eval-unit-tests & Dataset v1 / UEBA baseline integrity (zero third-party packages)
+    Invoke-Step -Name "eval-unit-tests (stdlib only)" -Action {
+        $stdlibPy = Ensure-Venv -VenvName "venv-stdlib" -DepsSpec "stdlib"
+        & $stdlibPy -m unittest discover -s eval/tests -v | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "eval-unit-tests failed (exit $LASTEXITCODE)" }
+        & $stdlibPy -c "from ueba.model import UEBABaseline; b = UEBABaseline.load('ueba/baseline_v1.json'); assert b.train_event_count > 0; print('ueba/baseline_v1.json OK:', b.train_event_count, 'events')" | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "ueba/baseline_v1.json integrity check failed" }
+        return "passed (Dataset v1 + UEBA baseline_v1 verified, 0 third-party packages)"
     }
 
     # 4. detections dependency resolution, unit tests, and Sigma lint
