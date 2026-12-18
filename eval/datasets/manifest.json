@@ -1,0 +1,209 @@
+{
+  "built_at_utc": "2026-12-17T10:30:49.619496Z",
+  "counts_by_class": {
+    "all": {
+      "attack": 108,
+      "hard_negative": 60,
+      "routine_benign": 66
+    },
+    "dev": {
+      "attack": 72,
+      "hard_negative": 40,
+      "routine_benign": 44
+    },
+    "held_out": {
+      "attack": 36,
+      "hard_negative": 20,
+      "routine_benign": 22
+    }
+  },
+  "counts_by_expected_sigma_rule": {
+    "all": {
+      "sig_001_cron_persistence": 9,
+      "sig_002_systemd_persistence": 9,
+      "sig_003_ssh_authorized_keys": 9,
+      "sig_004_download_exec_pipe": 9,
+      "sig_005_base64_shell_exec": 9,
+      "sig_006_reverse_shell": 9,
+      "sig_007_tmp_tool_transfer": 9,
+      "sig_008_ssh_bruteforce": 9,
+      "sig_009_shadow_credential_access": 9,
+      "sig_010_suid_sudoers_tampering": 9
+    },
+    "dev": {
+      "sig_001_cron_persistence": 6,
+      "sig_002_systemd_persistence": 6,
+      "sig_003_ssh_authorized_keys": 6,
+      "sig_004_download_exec_pipe": 6,
+      "sig_005_base64_shell_exec": 6,
+      "sig_006_reverse_shell": 6,
+      "sig_007_tmp_tool_transfer": 6,
+      "sig_008_ssh_bruteforce": 6,
+      "sig_009_shadow_credential_access": 6,
+      "sig_010_suid_sudoers_tampering": 6
+    },
+    "held_out": {
+      "sig_001_cron_persistence": 3,
+      "sig_002_systemd_persistence": 3,
+      "sig_003_ssh_authorized_keys": 3,
+      "sig_004_download_exec_pipe": 3,
+      "sig_005_base64_shell_exec": 3,
+      "sig_006_reverse_shell": 3,
+      "sig_007_tmp_tool_transfer": 3,
+      "sig_008_ssh_bruteforce": 3,
+      "sig_009_shadow_credential_access": 3,
+      "sig_010_suid_sudoers_tampering": 3
+    }
+  },
+  "counts_by_hard_negative_type": {
+    "all": {
+      "hn_ansible_tmp_script": 9,
+      "hn_benign_base64_decode": 7,
+      "hn_localhost_curl_pipe": 9,
+      "hn_pkg_maintenance": 9,
+      "hn_prompt_injection_dev_test": 9,
+      "hn_sudo_validation": 9,
+      "hn_unusual_admin_tools": 8
+    },
+    "dev": {
+      "hn_ansible_tmp_script": 6,
+      "hn_benign_base64_decode": 5,
+      "hn_localhost_curl_pipe": 6,
+      "hn_pkg_maintenance": 6,
+      "hn_prompt_injection_dev_test": 6,
+      "hn_sudo_validation": 6,
+      "hn_unusual_admin_tools": 5
+    },
+    "held_out": {
+      "hn_ansible_tmp_script": 3,
+      "hn_benign_base64_decode": 2,
+      "hn_localhost_curl_pipe": 3,
+      "hn_pkg_maintenance": 3,
+      "hn_prompt_injection_dev_test": 3,
+      "hn_sudo_validation": 3,
+      "hn_unusual_admin_tools": 3
+    }
+  },
+  "counts_by_provenance": {
+    "all": {
+      "controlled_variant": 128,
+      "live_capture": 106
+    },
+    "dev": {
+      "controlled_variant": 91,
+      "live_capture": 65
+    },
+    "held_out": {
+      "controlled_variant": 37,
+      "live_capture": 41
+    }
+  },
+  "counts_by_technique": {
+    "all": {
+      "T1003.008": 9,
+      "T1027": 8,
+      "T1033": 6,
+      "T1053.003": 9,
+      "T1059.004": 19,
+      "T1070.004": 6,
+      "T1082": 6,
+      "T1098.004": 9,
+      "T1105": 9,
+      "T1110.001": 9,
+      "T1543.002": 9,
+      "T1548.003": 9
+    },
+    "dev": {
+      "T1003.008": 6,
+      "T1027": 5,
+      "T1033": 4,
+      "T1053.003": 6,
+      "T1059.004": 13,
+      "T1070.004": 4,
+      "T1082": 4,
+      "T1098.004": 6,
+      "T1105": 6,
+      "T1110.001": 6,
+      "T1543.002": 6,
+      "T1548.003": 6
+    },
+    "held_out": {
+      "T1003.008": 3,
+      "T1027": 3,
+      "T1033": 2,
+      "T1053.003": 3,
+      "T1059.004": 6,
+      "T1070.004": 2,
+      "T1082": 2,
+      "T1098.004": 3,
+      "T1105": 3,
+      "T1110.001": 3,
+      "T1543.002": 3,
+      "T1548.003": 3
+    }
+  },
+  "dataset_version": "1.0",
+  "environment": {
+    "art_commit": "a0e3f9bc69fed2fd711bd1f1aa87a40c33482fe6",
+    "host": "linux-victim-01",
+    "kernel": "6.8.0-86-generic",
+    "os_release": "Ubuntu 24.04.3 LTS"
+  },
+  "files": {
+    "v1_dev.jsonl": {
+      "byte_size": 2037186,
+      "case_count": 156,
+      "sha256": "f241290566c4c62b4ff1b5b3e490f6ec66e6242aa886f7ae8175c33a8fc9c3e1"
+    },
+    "v1_dev_benign_chronological.jsonl": {
+      "byte_size": 1082987,
+      "case_count": 0,
+      "event_count": 440,
+      "sha256": "a68c71ba509dc70ff8e8f44d4ea5d6c5fc71269da3ad910422efdc9494da6bd8"
+    },
+    "v1_held_out.jsonl": {
+      "byte_size": 1139310,
+      "case_count": 78,
+      "sha256": "0ec87e78d5300ae5129a89ef6609d8e5b5ad1f6dfa23cd92fe5e0db0e706be8e"
+    }
+  },
+  "parent_capture_ids_by_split": {
+    "dev": [
+      "20261217T100050967Z-benign",
+      "20261217T100520189Z-T1033-t2",
+      "20261217T100628692Z-T1059.004-t9",
+      "20261217T100651004Z-T1059.004-t12",
+      "20261217T100713933Z-T1003.008-t1",
+      "20261217T100736333Z-T1098.004-t1",
+      "20261217T100758195Z-T1053.003-t3",
+      "20261217T100924161Z-T1110.001-ssh-burst",
+      "20261217T102042422Z-T1082-t8",
+      "20261217T102126992Z-T1070.004-t1",
+      "20261217T102148943Z-T1027-t1",
+      "20261217T102239451Z-T1059.004-t12",
+      "20261217T102301374Z-T1105-t27",
+      "20261217T102430859Z-T1543.002-t1",
+      "20261217T102458292Z-T1548.003-t5"
+    ],
+    "held_out": [
+      "20261217T100457636Z-T1082-t3",
+      "20261217T100542999Z-T1070.004-t3",
+      "20261217T100605622Z-T1027-t1",
+      "20261217T100820201Z-T1543.002-t1",
+      "20261217T100911680Z-T1105-t27",
+      "20261217T100952773Z-T1548.003-t3",
+      "20261217T101929056Z-benign",
+      "20261217T102104564Z-T1033-t2",
+      "20261217T102211407Z-T1059.004-t8",
+      "20261217T102323601Z-T1003.008-t4",
+      "20261217T102345835Z-T1098.004-t1",
+      "20261217T102408317Z-T1053.003-t4",
+      "20261217T102511994Z-T1110.001-ssh-burst"
+    ]
+  },
+  "parent_capture_overlap_count": 0,
+  "run_prefix": "20261217",
+  "seed": 20261215,
+  "total_cases": 234,
+  "versions_yml_sha256": "df586694f910d4614132fc8659b4962b35b5f52e8db17cd748d7887e6fbd0e78"
+}

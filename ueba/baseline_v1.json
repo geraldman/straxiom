@@ -1,0 +1,164 @@
+{
+  "baseline_sha256": "b38e6c0566063ee57d11ba923e97f41406f5baf136f2490d99d3a56498528def",
+  "profiles": {
+    "host_event_counts": {
+      "linux-victim-01": 492
+    },
+    "host_login_hours": {
+      "linux-victim-01": {
+        "10": 45
+      }
+    },
+    "host_parent_child": {
+      "linux-victim-01": {
+        "bash": {
+          "cat": 17,
+          "crontab": 9,
+          "curl": 9,
+          "df": 15,
+          "free": 15,
+          "id": 10,
+          "ls": 10,
+          "mktemp": 13,
+          "ps": 12,
+          "python3.12": 4,
+          "rm": 10,
+          "stat": 10,
+          "systemctl": 9,
+          "uname": 15,
+          "uptime": 15
+        },
+        "dash": {
+          "cat": 16,
+          "chmod": 1,
+          "env": 9,
+          "find": 8,
+          "grep": 17,
+          "netstat": 2,
+          "run-parts": 9,
+          "uname": 24
+        },
+        "python3.12": {
+          "who": 2
+        },
+        "run-parts": {
+          "dash": 64
+        },
+        "sshd": {
+          "dash": 9,
+          "sshd": 9
+        }
+      }
+    },
+    "host_processes": {
+      "linux-victim-01": {
+        "bash": 10,
+        "bc": 7,
+        "cat": 33,
+        "chmod": 1,
+        "crontab": 9,
+        "curl": 16,
+        "cut": 7,
+        "dash": 83,
+        "date": 2,
+        "df": 15,
+        "dpkg-query": 12,
+        "env": 9,
+        "find": 8,
+        "free": 15,
+        "grep": 25,
+        "head": 11,
+        "id": 10,
+        "ls": 10,
+        "mktemp": 23,
+        "netstat": 2,
+        "ps": 12,
+        "python3.12": 6,
+        "rm": 10,
+        "run-parts": 9,
+        "sort": 8,
+        "sshd": 19,
+        "stat": 10,
+        "systemctl": 9,
+        "uname": 39,
+        "uptime": 15,
+        "who": 2
+      }
+    },
+    "host_source_ips": {
+      "linux-victim-01": {
+        "0:0:0:0:0:ffff:7f00:1": 2,
+        "192.168.100.10": 24,
+        "192.168.100.21": 7
+      }
+    },
+    "host_user_login_hours": {
+      "linux-victim-01": {
+        "vagrant": {
+          "10": 45
+        }
+      }
+    },
+    "host_user_processes": {
+      "linux-victim-01": {
+        "root": {
+          "bc": 7,
+          "cat": 16,
+          "chmod": 1,
+          "cut": 7,
+          "dash": 83,
+          "date": 2,
+          "env": 9,
+          "find": 8,
+          "grep": 25,
+          "netstat": 2,
+          "python3.12": 2,
+          "run-parts": 9,
+          "sort": 8,
+          "sshd": 19,
+          "uname": 24,
+          "who": 2
+        },
+        "vagrant": {
+          "bash": 10,
+          "cat": 17,
+          "crontab": 9,
+          "curl": 16,
+          "df": 15,
+          "dpkg-query": 12,
+          "free": 15,
+          "head": 11,
+          "id": 10,
+          "ls": 10,
+          "mktemp": 23,
+          "ps": 12,
+          "python3.12": 4,
+          "rm": 10,
+          "stat": 10,
+          "systemctl": 9,
+          "uname": 15,
+          "uptime": 15
+        }
+      }
+    },
+    "host_user_source_ips": {
+      "linux-victim-01": {
+        "root": {
+          "0:0:0:0:0:ffff:7f00:1": 2,
+          "192.168.100.10": 8
+        },
+        "vagrant": {
+          "192.168.100.10": 16,
+          "192.168.100.21": 7
+        }
+      }
+    }
+  },
+  "schema_version": "1.0",
+  "time_range_utc": [
+    "2026-12-17T10:00:50.999135Z",
+    "2026-12-17T10:01:17.021214Z"
+  ],
+  "train_event_count": 492,
+  "trained_at_utc": "2026-12-17T10:31:15.669353Z"
+}
